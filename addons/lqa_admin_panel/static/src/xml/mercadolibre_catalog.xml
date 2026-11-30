@@ -280,6 +280,25 @@
                         <span t-else="" class="o_lqa_mcat__minichips"><span>Todo el catálogo</span></span>
                         <p t-if="state.exportJob.error and !exportIsActive" class="o_lqa_mcat__joberror" t-esc="state.exportJob.error"/>
                         <p t-if="exportIsActive" class="o_lqa_mcat__jobhint">Corre en el servidor: podés cerrar esta pantalla y descargarlo después desde "Mis exportaciones".</p>
+                        <div t-if="state.exportJob.partCount > 1 and (exportIsActive or state.exportJob.state === 'done')" class="o_lqa_mcat__partlist">
+                            <t t-foreach="exportPartsList" t-as="part" t-key="part.number">
+                                <a
+                                    t-if="!part.pending"
+                                    class="o_lqa_mcat__part is-ready"
+                                    t-att-href="part.downloadUrl"
+                                    t-att-title="'Descargar la parte ' + part.number"
+                                >
+                                    <i class="fa fa-download"/>
+                                    <span>Parte <t t-esc="part.number"/></span>
+                                    <small><t t-esc="formatNumber(part.rows)"/> filas · <t t-esc="partSizeLabel(part)"/></small>
+                                </a>
+                                <span t-else="" class="o_lqa_mcat__part">
+                                    <i class="fa fa-clock-o"/>
+                                    <span>Parte <t t-esc="part.number"/></span>
+                                    <small>en preparación</small>
+                                </span>
+                            </t>
+                        </div>
                     </div>
                     <div class="o_lqa_mcat__jobactions">
                         <a
@@ -288,7 +307,7 @@
                             t-att-href="state.exportJob.downloadUrl"
                         >
                             <i class="fa fa-download"/>
-                            <span>Descargar</span>
+                            <span><t t-if="state.exportJob.partCount > 1">Todo (.zip)</t><t t-else="">Descargar</t></span>
                         </a>
                         <button
                             t-if="state.exportJob.canCancel"
@@ -805,19 +824,42 @@
                             </div>
                         </div>
 
-                        <div class="o_lqa_mcat__exportblock is-row">
-                            <div>
-                                <strong>Archivos</strong>
-                                <small>~<t t-esc="formatNumber(exportRowsPerPart)"/> filas por archivo</small>
+                        <div class="o_lqa_mcat__exportblock o_lqa_mcat__parts">
+                            <div class="o_lqa_mcat__partshead">
+                                <div>
+                                    <strong>¿En cuántos archivos?</strong>
+                                    <small>
+                                        ~<t t-esc="formatNumber(exportRowsPerPart)"/> filas por archivo.
+                                        <t t-if="exportFirstPartLabel">Cada archivo se baja apenas está listo: el primero en <b t-esc="exportFirstPartLabel"/>, sin esperar al resto.</t>
+                                    </small>
+                                </div>
+                                <div class="o_lqa_mcat__partsinput">
+                                    <div class="o_lqa_mcat__segment is-sm" role="group">
+                                        <t t-foreach="exportPartOptions" t-as="count" t-key="count">
+                                            <button
+                                                type="button"
+                                                t-att-class="state.exportPartCount == count ? 'is-on' : ''"
+                                                t-on-click="() => this.setExportParts(count)"
+                                                t-esc="count"
+                                            />
+                                        </t>
+                                    </div>
+                                    <label>
+                                        <span>Otro</span>
+                                        <input type="number" min="1" t-att-max="maxExportParts" t-att-value="state.exportPartCount" t-on-change="onExportPartsInput"/>
+                                    </label>
+                                </div>
                             </div>
-                            <div class="o_lqa_mcat__segment is-sm" role="group">
-                                <t t-foreach="exportPartOptions" t-as="count" t-key="count">
+                            <div t-if="exportPartSuggestions.length" class="o_lqa_mcat__partsuggest">
+                                <span>Por tamaño:</span>
+                                <t t-foreach="exportPartSuggestions" t-as="option" t-key="option.rows">
                                     <button
                                         type="button"
-                                        t-att-class="state.exportPartCount == count ? 'is-on' : ''"
-                                        t-on-click="() => this.setExportParts(count)"
-                                        t-esc="count"
-                                    />
+                                        t-att-class="state.exportPartCount == option.parts ? 'is-on' : ''"
+                                        t-on-click="() => this.setExportParts(option.parts)"
+                                    >
+                                        <t t-esc="formatNumber(option.rows)"/> filas · <t t-esc="option.parts"/> archivos
+                                    </button>
                                 </t>
                             </div>
                         </div>
@@ -913,11 +955,19 @@
                                     <div t-if="['queued', 'running'].includes(job.state)" class="o_lqa_mcat__bar">
                                         <span t-att-style="'width:' + Math.max(job.progress, 2) + '%'"/>
                                     </div>
+                                    <div t-if="job.parts and job.parts.length and job.partCount > 1" class="o_lqa_mcat__partlist is-compact">
+                                        <t t-foreach="job.parts" t-as="part" t-key="part.number">
+                                            <a class="o_lqa_mcat__part is-ready" t-att-href="part.downloadUrl">
+                                                <i class="fa fa-download"/>
+                                                <span>Parte <t t-esc="part.number"/></span>
+                                            </a>
+                                        </t>
+                                    </div>
                                     <footer t-if="job.ready">
                                         <small t-esc="expiresLabel(job)"/>
                                         <a class="o_lqa_mcat__btn is-excel is-sm" t-att-href="job.downloadUrl">
                                             <i class="fa fa-download"/>
-                                            <span>Descargar</span>
+                                            <span><t t-if="job.partCount > 1">Todo (.zip)</t><t t-else="">Descargar</t></span>
                                         </a>
                                     </footer>
                                 </article>

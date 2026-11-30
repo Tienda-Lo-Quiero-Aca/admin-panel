@@ -152,7 +152,7 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
     # el costo del endpoint es por consulta, no por fila.
     EXPORT_PAGE_SIZE = 1000
     EXPORT_CYCLE_SECONDS = 45
-    EXPORT_MAX_PARTS = 20
+    EXPORT_MAX_PARTS = 50
     EXPORT_MAX_ROWS_PER_SHEET = 1048575
     # Tope de filas por exportacion. Catalog Sync pagina por offset: medido en
     # produccion, una pagina de 1.000 tarda 15-55 s hasta el offset 500.000 y
@@ -1478,6 +1478,17 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
             ),
             "error": export.error_message or "",
             "canCancel": export.state in ("queued", "running"),
+            "rowsPerPart": export.rows_per_part or 0,
+            "parts": [
+                {
+                    "number": part["number"],
+                    "rows": part.get("rows") or 0,
+                    "sizeBytes": part.get("size") or 0,
+                    "downloadUrl": f"/lqa_admin_panel/mercadolibre/catalog/exports/{export.id}/parts/{part['number']}",
+                }
+                for part in self._export_parts(export)
+                if os.path.isfile(part.get("path") or "")
+            ],
             # Para calcular velocidad y tiempo restante en la pantalla.
             "startedAt": fields.Datetime.to_string(export.create_date) or "",
             "finishedAt": fields.Datetime.to_string(export.finished_at) or "",
@@ -1782,6 +1793,9 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
                 }
             )
             self.env.cr.commit()
+            # Las partes que ya tienen todas sus filas se arman ahora: asi la
+            # primera se descarga a los minutos, no al final de todo.
+            self._build_ready_export_parts(export, columns, cursor, matched, rows_per_part)
             self.env.invalidate_all()
 
             if matched and cursor >= matched:
@@ -1833,40 +1847,70 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
             with open(path, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(values, ensure_ascii=False) + "\n")
 
+    def _export_parts(self, export):
+        parts = self._json_loads(export.parts_json, [])
+        return parts if isinstance(parts, list) else []
+
+    def _export_part_filename(self, export, number):
+        stem = f"catalogo-mercadolibre-{fields.Date.to_string(export.create_date.date())}"
+        if export.part_count == 1:
+            return f"{stem}.xlsx"
+        return f"{stem}-parte-{number}-de-{export.part_count}.xlsx"
+
+    def _build_ready_export_parts(self, export, columns, cursor, matched, rows_per_part, final=False):
+        """Arma el xlsx de cada parte que ya tiene todas sus filas."""
+        if not rows_per_part:
+            return
+        parts = self._export_parts(export)
+        built = {part.get("number") for part in parts}
+        changed = False
+        for index in range(export.part_count):
+            number = index + 1
+            if number in built:
+                continue
+            end = min(number * rows_per_part, matched) if matched else number * rows_per_part
+            complete = final or (matched and cursor >= end)
+            rows_path = os.path.join(export.staging_dir or "", f"part-{number}.jsonl")
+            if not complete or not os.path.isfile(rows_path):
+                continue
+            sheet_path = self._build_export_part_xlsx(columns, rows_path, number, export.part_count)
+            start = index * rows_per_part
+            parts.append(
+                {
+                    "number": number,
+                    "rows": max(min(end, cursor) - start, 0),
+                    "path": sheet_path,
+                    "size": os.path.getsize(sheet_path),
+                }
+            )
+            changed = True
+        if changed:
+            export.write({"parts_json": json.dumps(sorted(parts, key=lambda part: part["number"]))})
+            self.env.cr.commit()
+
     def _finish_catalog_export(self, export):
-        """Turn the staged rows into one xlsx per part, zipped together."""
-        staging_dir = export.staging_dir
+        """Arma las partes que falten y las junta en un zip."""
         columns = [
             column
             for column in self.CSV_COLUMNS
             if column[0] in set(self._json_loads(export.columns_json, []))
         ]
+        self._build_ready_export_parts(
+            export,
+            columns,
+            export.cursor_offset or export.processed_count or 0,
+            export.matched_count or 0,
+            export.rows_per_part or 0,
+            final=True,
+        )
         descriptor, zip_path = tempfile.mkstemp(
             prefix=f"lqa-meli-export-{export.id}-", suffix=".zip"
         )
         os.close(descriptor)
-
-        stem = f"catalogo-mercadolibre-{fields.Date.today()}"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as bundle:
-            for part_index in range(export.part_count):
-                rows_path = os.path.join(
-                    staging_dir, f"part-{part_index + 1}.jsonl"
-                )
-                if not os.path.isfile(rows_path):
-                    continue
-                sheet_path = self._build_export_part_xlsx(
-                    columns, rows_path, part_index + 1, export.part_count
-                )
-                try:
-                    name = (
-                        f"{stem}.xlsx"
-                        if export.part_count == 1
-                        else f"{stem}-parte-{part_index + 1}-de-{export.part_count}.xlsx"
-                    )
-                    bundle.write(sheet_path, arcname=name)
-                finally:
-                    if os.path.isfile(sheet_path):
-                        os.remove(sheet_path)
+            for part in self._export_parts(export):
+                if os.path.isfile(part.get("path") or ""):
+                    bundle.write(part["path"], arcname=self._export_part_filename(export, part["number"]))
 
         self._cleanup_catalog_export_staging(export)
         return {
@@ -1952,7 +1996,10 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
         if not keep_result:
             if export.export_path and os.path.isfile(export.export_path):
                 os.remove(export.export_path)
-            values.update({"export_path": False, "export_size": 0})
+            for part in self._export_parts(export):
+                if os.path.isfile(part.get("path") or ""):
+                    os.remove(part["path"])
+            values.update({"export_path": False, "export_size": 0, "parts_json": False})
         export.write(values)
 
     def _extract_mla_codes(self, rows):

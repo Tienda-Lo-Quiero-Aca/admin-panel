@@ -154,6 +154,45 @@ class LqaAdminPanelController(http.Controller):
         return response
 
     @http.route(
+        "/lqa_admin_panel/mercadolibre/catalog/exports/<int:export_id>/parts/<int:number>",
+        type="http",
+        auth="user",
+        methods=["GET"],
+        csrf=False,
+        sitemap=False,
+    )
+    def mercadolibre_catalog_export_part(self, export_id, number, **kwargs):
+        """Una parte del Excel, apenas esta lista (aunque el resto siga)."""
+        service = request.env["lqa.mercadolibre.catalog.service"]
+        service._check_access()
+        export = service._get_catalog_export_for_user(export_id)
+        part = next(
+            (item for item in service._export_parts(export) if item.get("number") == number),
+            None,
+        )
+        path = (part or {}).get("path") or ""
+        if not part or not os.path.isfile(path):
+            return request.not_found()
+        filename = service._export_part_filename(export, number)
+
+        def stream_part():
+            with open(path, "rb") as handle:
+                while True:
+                    chunk = handle.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    yield chunk
+
+        return request.make_response(
+            stream_part(),
+            headers=[
+                ("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                ("Content-Disposition", http.content_disposition(filename)),
+                ("Content-Length", str(os.path.getsize(path))),
+            ],
+        )
+
+    @http.route(
         "/lqa_admin_panel/mercadolibre/catalog/exports/<int:export_id>/zip",
         type="http",
         auth="user",

@@ -97,6 +97,8 @@ const MAX_EXPORT_ROWS = 500000;
 // Se piden 4 paginas a la vez: ~10 s por cada 1.000 productos.
 const EXPORT_SECONDS_PER_PAGE = 10;
 const EXPORT_DISMISSED_KEY = "lqa_meli_export_dismissed";
+// Igual que EXPORT_MAX_PARTS del servidor.
+const MAX_EXPORT_PARTS = 50;
 const VIEW_KEY = "lqa_meli_catalog_view";
 
 const CSV_COLUMNS = [
@@ -772,11 +774,58 @@ export class LqaMercadolibreCatalog extends Component {
     }
 
     setExportParts(count) {
-        this.state.exportPartCount = String(count);
+        const value = Math.min(Math.max(Math.round(Number(count) || 1), 1), MAX_EXPORT_PARTS);
+        this.state.exportPartCount = String(value);
+    }
+
+    onExportPartsInput(event) {
+        this.setExportParts(event.target.value);
+    }
+
+    // Opciones por tamaño de archivo: mas facil de pensar que "en cuantos".
+    get exportPartSuggestions() {
+        const total = this.exportTotal;
+        return [10000, 25000, 50000, 100000]
+            .map((rows) => ({ rows, parts: Math.ceil(total / rows) }))
+            .filter((item) => item.parts > 1 && item.parts <= MAX_EXPORT_PARTS);
+    }
+
+    // El primer archivo sale cuando se exportaron sus filas, no al final.
+    get exportFirstPartLabel() {
+        const parts = Math.max(Number(this.state.exportPartCount || 1), 1);
+        if (parts <= 1 || !this.exportTotal) {
+            return "";
+        }
+        return this.durationLabel((Math.ceil(this.exportRowsPerPart / 1000) * EXPORT_SECONDS_PER_PAGE));
+    }
+
+    get exportPartsList() {
+        const job = this.state.exportJob;
+        if (!job) {
+            return [];
+        }
+        const ready = new Map((job.parts || []).map((part) => [part.number, part]));
+        return Array.from({ length: job.partCount || 1 }, (_, index) => {
+            const number = index + 1;
+            return ready.get(number) || { number, pending: true };
+        });
+    }
+
+    partSizeLabel(part) {
+        const bytes = Number(part?.sizeBytes || 0);
+        if (!bytes) {
+            return "";
+        }
+        const mb = bytes / (1024 * 1024);
+        return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(Math.round(bytes / 1024), 1)} KB`;
     }
 
     get exportPartOptions() {
-        return [1, 2, 3, 5, 10];
+        return [1, 2, 5, 10, 20];
+    }
+
+    get maxExportParts() {
+        return MAX_EXPORT_PARTS;
     }
 
     get exportJobChips() {
@@ -932,7 +981,15 @@ export class LqaMercadolibreCatalog extends Component {
                 "get_catalog_export",
                 [current.id]
             );
+            const before = (current.parts || []).length;
             this.state.exportJob = updated;
+            const newParts = (updated.parts || []).length;
+            if (updated.state !== "done" && newParts > before) {
+                this.notification.add(
+                    `Parte ${newParts} de ${updated.partCount} lista para descargar.`,
+                    { type: "success" }
+                );
+            }
             if (updated.state === "done") {
                 this.notification.add("El Excel está listo para descargar.", { type: "success" });
             } else if (updated.state === "failed") {

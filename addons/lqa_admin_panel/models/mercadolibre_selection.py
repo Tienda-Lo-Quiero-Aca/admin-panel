@@ -170,6 +170,9 @@ class LqaMercadolibreCatalogExport(models.Model):
     cursor_offset = fields.Integer(readonly=True)
     rows_per_part = fields.Integer(readonly=True)
     staging_dir = fields.Char(readonly=True)
+    # Cada parte se arma apenas tiene todas sus filas y se puede bajar sola,
+    # sin esperar al resto: [{"number", "rows", "path", "size"}].
+    parts_json = fields.Text(readonly=True)
     export_path = fields.Char(readonly=True)
     export_size = fields.Integer(readonly=True)
     retry_count = fields.Integer(readonly=True)

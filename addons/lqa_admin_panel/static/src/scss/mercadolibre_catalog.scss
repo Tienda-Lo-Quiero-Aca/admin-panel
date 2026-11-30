@@ -2409,3 +2409,134 @@ $mcat-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 18px rgba(15, 23, 42, 0.05
         margin-left: 0;
     }
 }
+
+// ------------------------------------------------------------ exportacion por partes
+
+.o_lqa_mcat__parts {
+    gap: 10px;
+}
+
+.o_lqa_mcat__partshead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 16px;
+
+    > div:first-child {
+        display: flex;
+        flex: 1 1 260px;
+        flex-direction: column;
+        gap: 2px;
+
+        small b {
+            color: $mcat-ok;
+        }
+    }
+}
+
+.o_lqa_mcat__partsinput {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        color: $mcat-muted;
+        font-size: 12px;
+    }
+
+    input {
+        width: 64px;
+        height: 30px;
+        padding: 0 8px;
+        border: 1px solid $mcat-border;
+        border-radius: 8px;
+        text-align: center;
+        outline: none;
+
+        &:focus {
+            border-color: $mcat-navy;
+        }
+    }
+}
+
+.o_lqa_mcat__partsuggest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: $mcat-muted;
+    font-size: 12px;
+
+    button {
+        padding: 3px 10px;
+        border: 1px solid $mcat-border;
+        border-radius: 999px;
+        background: #fff;
+        color: $mcat-ink;
+        font-size: 12px;
+        cursor: pointer;
+
+        &.is-on {
+            border-color: $mcat-navy;
+            background: $mcat-navy-soft;
+            color: $mcat-navy;
+            font-weight: 700;
+        }
+    }
+}
+
+.o_lqa_mcat__partlist {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+
+    &.is-compact {
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        margin-top: 4px;
+    }
+}
+
+.o_lqa_mcat__part {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0 8px;
+    padding: 7px 10px;
+    border: 1px dashed $mcat-border;
+    border-radius: 10px;
+    color: $mcat-faint;
+    font-size: 12px;
+    text-decoration: none;
+
+    > i {
+        grid-row: span 2;
+    }
+
+    span {
+        font-weight: 700;
+    }
+
+    small {
+        font-size: 11px;
+    }
+
+    &.is-ready {
+        border-style: solid;
+        border-color: rgba($mcat-excel, 0.35);
+        background: #f3fbf6;
+        color: $mcat-excel;
+        cursor: pointer;
+
+        &:hover {
+            background: $mcat-excel;
+            color: #fff;
+            text-decoration: none;
+        }
+    }
+}
