@@ -35,6 +35,12 @@ class ResConfigSettings(models.TransientModel):
         ),
         config_parameter="lqa_admin_panel.mercadolibre_catalog_url",
     )
+    lqa_mercadolibre_catalog_api_key = fields.Char(
+        string="Clave interna Catalog Sync",
+        help="Con esta clave la exportacion a Excel baja todo el filtro en una "
+        "sola consulta (minutos) en vez de pagina por pagina.",
+        config_parameter="lqa_admin_panel.mercadolibre_catalog_api_key",
+    )
     lqa_mercadolibre_delete_url = fields.Char(
         string="URL eliminador MercadoLibre",
         default=(

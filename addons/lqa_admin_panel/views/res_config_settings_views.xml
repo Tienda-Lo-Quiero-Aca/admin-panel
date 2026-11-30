@@ -27,6 +27,11 @@
                         </setting>
                         <setting string="Catalogo MercadoLibre">
                             <field name="lqa_mercadolibre_catalog_url"/>
+                            <field
+                                name="lqa_mercadolibre_catalog_api_key"
+                                password="True"
+                                placeholder="INTERNAL_API_KEY de Catalog Sync"
+                            />
                         </setting>
                         <setting string="Eliminador MercadoLibre">
                             <field name="lqa_mercadolibre_delete_url"/>

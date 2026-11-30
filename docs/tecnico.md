@@ -139,6 +139,7 @@ Los parámetros se guardan como `lqa_admin_panel.<clave>`. Ajustes está en **Aj
 | URL catálogo MercadoLibre | `mercadolibre_catalog_url` | — | `https://catalog-meli.loquieroaca.com/analytics/products/performance` |
 | URL eliminador | `mercadolibre_delete_url` | `LQA_MERCADOLIBRE_DELETE_URL` | `https://api.meli.loquieroaca.com/meli/products/bulk/delete` |
 | Clave interna eliminador | `mercadolibre_delete_api_key` | `LQA_MERCADOLIBRE_DELETE_API_KEY` | — |
+| Clave interna Catalog Sync | `mercadolibre_catalog_api_key` | `LQA_CATALOG_SYNC_API_KEY` | — (sin ella la exportación a Excel pagina de a 1.000) |
 | URL Pricing | `mercadolibre_pricing_url` | `LQA_MERCADOLIBRE_PRICING_URL` | `https://api.price.loquieroaca.com/internal/getProfit/details/bulk` |
 | API key Pricing | `mercadolibre_pricing_api_key` | `LQA_MERCADOLIBRE_PRICING_API_KEY` | — |
 | Timeout Pricing | `mercadolibre_pricing_timeout_seconds` | `LQA_MERCADOLIBRE_PRICING_TIMEOUT_SECONDS` | 300 |

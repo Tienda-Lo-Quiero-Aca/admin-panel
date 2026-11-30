@@ -1719,6 +1719,13 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
             export.write({"staging_dir": staging_dir})
             self.env.cr.commit()
 
+        # Con la clave de Catalog Sync se baja todo el filtro en una sola
+        # consulta. Si el endpoint todavia no existe o la clave no esta, se
+        # sigue pagina por pagina como siempre.
+        streamed = self._write_catalog_export_stream(export, token, filters, columns, staging_dir)
+        if streamed is not None:
+            return streamed
+
         cursor = export.cursor_offset or 0
         matched = export.matched_count or 0
         rows_per_part = export.rows_per_part or 0
@@ -1835,6 +1842,152 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
                     "matched_count": matched,
                     "last_progress_at": fields.Datetime.now(),
                 }
+
+    EXPORT_STREAM_CHUNK = 2000
+    EXPORT_STREAM_READ_TIMEOUT = 300
+
+    def _catalog_api_key(self):
+        return (
+            self.env["ir.config_parameter"].sudo().get_param(
+                "lqa_admin_panel.mercadolibre_catalog_api_key", ""
+            )
+            or os.environ.get("LQA_CATALOG_SYNC_API_KEY", "")
+        ).strip()
+
+    def _write_catalog_export_stream(self, export, token, filters, columns, staging_dir):
+        """Exporta con GET <performance>/export (NDJSON, una sola consulta).
+
+        Devuelve None si no se puede usar (sin clave, o Catalog Sync sin el
+        endpoint): el que llama sigue con la paginacion de siempre. No se
+        retoma a mitad de camino: si se corta, el proximo ciclo arranca de cero.
+        """
+        api_key = self._catalog_api_key()
+        if not api_key:
+            return None
+        params = self._prepare_params(dict(filters), max_limit=1)
+        params.pop("limit", None)
+        params.pop("offset", None)
+        params["fields"] = ",".join(sorted({column[2] for column in columns}))
+        url = self._catalog_endpoint().rstrip("/") + "/export"
+        try:
+            response = requests.get(
+                url,
+                params=params,
+                headers={"Accept": "application/x-ndjson", "x-internal-api-key": api_key},
+                stream=True,
+                timeout=http_timeout(self.EXPORT_STREAM_READ_TIMEOUT),
+            )
+        except requests.RequestException as error:
+            raise UserError(_("No se pudo conectar con Catalog Sync para exportar: %s") % error) from error
+        if response.status_code in (401, 403, 404):
+            _logger.warning(
+                "Exportacion %s: Catalog Sync respondio %s al exportar completo; se pagina",
+                export.id,
+                response.status_code,
+            )
+            response.close()
+            return None
+        if response.status_code == 429:
+            response.close()
+            raise UserError(_("Catalog Sync tiene otras exportaciones en curso; se reintenta en un rato."))
+        if response.status_code != 200:
+            detail = response.text[:300]
+            response.close()
+            raise UserError(_("Catalog Sync respondió %(code)s: %(detail)s") % {"code": response.status_code, "detail": detail})
+
+        # Arranca de cero: descarta lo que hubiera de un intento anterior.
+        self._reset_catalog_export_staging(export, staging_dir)
+        cursor = 0
+        matched = 0
+        rows_per_part = 0
+        pending = []
+        finished = False
+        last_check = time.monotonic()
+        try:
+            for raw in response.iter_lines(chunk_size=65536, decode_unicode=True):
+                if not raw:
+                    continue
+                item = json.loads(raw)
+                if "meta" in item:
+                    matched = self._as_int((item["meta"] or {}).get("total"), 0)
+                    if matched > self.EXPORT_MAX_ROWS:
+                        raise SelectionLimitError(
+                            _(
+                                "El filtro devuelve %(total)s productos y la exportación "
+                                "admite hasta %(max)s. Acotá el filtro y volvé a exportar."
+                            )
+                            % {
+                                "total": f"{matched:,}".replace(",", "."),
+                                "max": f"{self.EXPORT_MAX_ROWS:,}".replace(",", "."),
+                            }
+                        )
+                    needed_parts = -(-matched // self.EXPORT_MAX_ROWS_PER_SHEET) if matched else 1
+                    if needed_parts > export.part_count:
+                        export.write({"part_count": min(needed_parts, self.EXPORT_MAX_PARTS)})
+                    rows_per_part = max(-(-matched // export.part_count) if matched else 1, 1)
+                    export.write(
+                        {
+                            "matched_count": matched,
+                            "rows_per_part": rows_per_part,
+                            "processed_count": 0,
+                            "cursor_offset": 0,
+                            "last_progress_at": fields.Datetime.now(),
+                        }
+                    )
+                    self.env.cr.commit()
+                    continue
+                if "end" in item:
+                    finished = True
+                    break
+                pending.append(item)
+                if len(pending) >= self.EXPORT_STREAM_CHUNK:
+                    cursor = self._flush_export_stream_rows(
+                        export, staging_dir, columns, pending, cursor, matched, rows_per_part
+                    )
+                    pending = []
+                    if time.monotonic() - last_check > 20:
+                        last_check = time.monotonic()
+                        if token and not self._catalog_export_still_mine(export, token):
+                            return {"stopped": True}
+            if pending:
+                cursor = self._flush_export_stream_rows(
+                    export, staging_dir, columns, pending, cursor, matched, rows_per_part
+                )
+        finally:
+            response.close()
+        if not finished:
+            raise UserError(_("Catalog Sync cortó la exportación antes de terminar; se reintenta desde el principio."))
+        return {
+            "completed": True,
+            "processed_count": cursor,
+            "cursor_offset": cursor,
+            "matched_count": matched or cursor,
+            "last_progress_at": fields.Datetime.now(),
+        }
+
+    def _flush_export_stream_rows(self, export, staging_dir, columns, rows, cursor, matched, rows_per_part):
+        self._append_export_rows(staging_dir, columns, rows, cursor, rows_per_part)
+        cursor += len(rows)
+        export.write(
+            {
+                "processed_count": cursor,
+                "cursor_offset": cursor,
+                "last_progress_at": fields.Datetime.now(),
+            }
+        )
+        self.env.cr.commit()
+        self._build_ready_export_parts(export, columns, cursor, matched, rows_per_part)
+        return cursor
+
+    def _reset_catalog_export_staging(self, export, staging_dir):
+        for name in os.listdir(staging_dir):
+            if name.startswith("part-") and name.endswith(".jsonl"):
+                os.remove(os.path.join(staging_dir, name))
+        for part in self._export_parts(export):
+            if os.path.isfile(part.get("path") or ""):
+                os.remove(part["path"])
+        export.write({"parts_json": False, "processed_count": 0, "cursor_offset": 0})
+        self.env.cr.commit()
 
     def _append_export_rows(
         self, staging_dir, columns, products, start_index, rows_per_part
