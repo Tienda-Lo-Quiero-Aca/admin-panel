@@ -151,7 +151,7 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
     # Pedir 1000 filas cuesta lo mismo que pedir 100 (~10s en los dos casos):
     # el costo del endpoint es por consulta, no por fila.
     EXPORT_PAGE_SIZE = 1000
-    EXPORT_CYCLE_SECONDS = 45
+    EXPORT_CYCLE_SECONDS = 120
     EXPORT_MAX_PARTS = 50
     EXPORT_MAX_ROWS_PER_SHEET = 1048575
     # Tope de filas por exportacion. Catalog Sync pagina por offset: medido en
@@ -168,6 +168,13 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
     EXPORT_CARD_HOURS = 12
     MLA_FILE_BATCH_DEADLINE = 90
     JOB_HEARTBEAT_STALE_MINUTES = 5
+    # Exportaciones y guardados masivos corren en el cron (su propio proceso),
+    # nunca en un hilo del worker web: Odoo recicla esos workers al pasar el
+    # limite de memoria y el hilo moria a mitad de camino sin dejar error; la
+    # exportacion quedaba 5 minutos "trabada" y asi una de 176.000 filas
+    # tardaba 9 horas. Cada corrida del cron trabaja este tiempo y se vuelve a
+    # disparar si queda trabajo.
+    CRON_BUDGET_SECONDS = 150
 
     @api.model
     def get_products(self, filters=None):
@@ -621,13 +628,7 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
         job.write({"worker_token": False, **values})
 
     def _spawn_selection_worker(self, job, label):
-        thread = threading.Thread(
-            target=self._run_filtered_selection_job,
-            args=(self.env.cr.dbname, job.id),
-            name=f"lqa-meli-{label}-{job.id}",
-            daemon=True,
-        )
-        self.env.cr.postcommit.add(thread.start)
+        self._trigger_cron("lqa_admin_panel.ir_cron_lqa_mercadolibre_selection_jobs")
 
     def _resume_stale_mla_file_job(self, job):
         """Nudge an abandoned import back to life while its owner watches.
@@ -764,6 +765,10 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
             self.env.cr.commit()
             self._process_selection_job_cycle(candidate, token)
             break
+        # Si queda algo en cola, el cron vuelve enseguida en vez de esperar el
+        # minuto (antes eso lo hacia un hilo del worker web, que moria).
+        if job_model.search_count([("state", "in", ["queued", "running"])]):
+            self._trigger_cron("lqa_admin_panel.ir_cron_lqa_mercadolibre_selection_jobs")
         return True
 
     def _process_selection_job_cycle(self, job, token=None):
@@ -1510,13 +1515,12 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
         }
 
     def _spawn_catalog_export_worker(self, export):
-        thread = threading.Thread(
-            target=self._run_catalog_export,
-            args=(self.env.cr.dbname, export.id),
-            name=f"lqa-meli-export-{export.id}",
-            daemon=True,
-        )
-        self.env.cr.postcommit.add(thread.start)
+        self._trigger_cron("lqa_admin_panel.ir_cron_lqa_mercadolibre_catalog_exports")
+
+    def _trigger_cron(self, xmlid):
+        cron = self.env.ref(xmlid, raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
 
     def _resume_stale_catalog_export(self, export):
         if export.state not in {"queued", "running"}:
@@ -1595,35 +1599,44 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
 
     @api.model
     def process_pending_catalog_exports(self):
-        """Continue one export per cron tick, taking ownership atomically."""
+        """Avanza exportaciones durante CRON_BUDGET_SECONDS y se re-dispara."""
         model = self.env["lqa.mercadolibre.catalog.export"].sudo()
         self._purge_expired_catalog_exports()
-        stale_before = fields.Datetime.now() - timedelta(
-            minutes=self.JOB_HEARTBEAT_STALE_MINUTES
-        )
-        candidates = model.search(
-            [
-                "|",
-                ("state", "=", "queued"),
-                "&",
-                ("state", "=", "running"),
-                "|",
-                ("last_progress_at", "=", False),
-                ("last_progress_at", "<", stale_before),
-            ],
-            order="id",
-            limit=20,
-        )
-        candidates = candidates.sorted(
-            key=lambda export: export.last_progress_at or datetime.min
-        )
-        token = uuid.uuid4().hex
-        for candidate in candidates:
-            if not self._claim_catalog_export(candidate, token):
-                continue
-            self.env.cr.commit()
-            self._process_catalog_export_cycle(candidate, token)
-            break
+        started = time.monotonic()
+        while time.monotonic() - started < self.CRON_BUDGET_SECONDS:
+            stale_before = fields.Datetime.now() - timedelta(
+                minutes=self.JOB_HEARTBEAT_STALE_MINUTES
+            )
+            candidates = model.search(
+                [
+                    "|",
+                    ("state", "=", "queued"),
+                    "&",
+                    ("state", "=", "running"),
+                    "|",
+                    ("last_progress_at", "=", False),
+                    ("last_progress_at", "<", stale_before),
+                ],
+                order="id",
+                limit=20,
+            )
+            if not candidates:
+                return True
+            candidates = candidates.sorted(
+                key=lambda export: export.last_progress_at or datetime.min
+            )
+            token = uuid.uuid4().hex
+            for candidate in candidates:
+                if not self._claim_catalog_export(candidate, token):
+                    continue
+                self.env.cr.commit()
+                self._process_catalog_export_cycle(candidate, token)
+                break
+            else:
+                return True
+        # Se acabo el tiempo de esta corrida y puede quedar trabajo: el cron
+        # vuelve enseguida, despues de los demas (hay un solo hilo de cron).
+        self._trigger_cron("lqa_admin_panel.ir_cron_lqa_mercadolibre_catalog_exports")
         return True
 
     def _process_catalog_export_cycle(self, export, token=None):
