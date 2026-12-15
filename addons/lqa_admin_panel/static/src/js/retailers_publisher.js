@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillStart, onWillUnmount, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 
@@ -35,6 +35,25 @@ const FILTER_KEYS = [
     "minOrders",
     "maxOrders",
 ];
+
+// Tiene que coincidir con CATALOG_RESYNC_BATCH del servicio.
+const RESYNC_BATCH = 20;
+// Tandas fallidas seguidas antes de frenar: si Catalog Sync esta caido, no
+// tiene sentido insistir con las que quedan.
+const RESYNC_MAX_FAILURES = 3;
+
+const emptyCatalogState = () => ({
+    folderId: "",
+    checking: false,
+    checked: 0,
+    missing: [],
+    // Los que Mercado Libre no devolvio: insistir enseguida no cambia nada.
+    notFound: [],
+    syncing: false,
+    stopping: false,
+    syncTotal: 0,
+    syncDone: 0,
+});
 
 export class LqaRetailersPublisher extends Component {
     static template = "lqa_admin_panel.RetailersPublisher";
@@ -75,6 +94,16 @@ export class LqaRetailersPublisher extends Component {
                 name: "",
                 content: "",
             },
+            catalog: emptyCatalogState(),
+        });
+        // Cambia con cada carpeta: lo que siga corriendo para otra se descarta.
+        this.catalogToken = 0;
+        // Resultado de la revision por carpeta, mientras dure la pantalla.
+        this.catalogCache = new Map();
+        // Datos recien traidos: la copia que lee el panel tarda hasta 30 min.
+        this.resynced = new Map();
+        onWillUnmount(() => {
+            this.catalogToken++;
         });
 
         // Sin await: la vista se dibuja al instante con su estado de carga y los
@@ -155,6 +184,185 @@ export class LqaRetailersPublisher extends Component {
         );
     }
 
+    get catalogNotice() {
+        const catalog = this.state.catalog;
+        return Boolean(catalog.syncing || catalog.missing.length || catalog.notFound.length);
+    }
+
+    get syncPercent() {
+        const { syncDone, syncTotal } = this.state.catalog;
+        return syncTotal ? Math.round((syncDone / syncTotal) * 100) : 0;
+    }
+
+    async refreshAll() {
+        this.catalogCache.clear();
+        this.resetCatalog();
+        await this.loadFolders();
+    }
+
+    resetCatalog() {
+        this.catalogToken++;
+        this.state.catalog = emptyCatalogState();
+    }
+
+    recheckCatalog() {
+        if (this.selectedFolder) {
+            this.catalogCache.delete(String(this.selectedFolder.id));
+        }
+        this.resetCatalog();
+        this.checkCatalog();
+    }
+
+    // Recorre la carpeta de a 200 y junta los que Catalog Sync no tiene. Es un
+    // aviso: si falla, la carpeta se usa igual que siempre.
+    async checkCatalog() {
+        const folder = this.selectedFolder;
+        if (!folder) {
+            return;
+        }
+        const folderId = String(folder.id);
+        if (this.state.catalog.folderId === folderId) {
+            return;
+        }
+        this.resetCatalog();
+        const token = this.catalogToken;
+        const catalog = this.state.catalog;
+        catalog.folderId = folderId;
+        const cached = this.catalogCache.get(folderId);
+        if (cached) {
+            catalog.missing = [...cached.missing];
+            catalog.notFound = [...cached.notFound];
+            return;
+        }
+        catalog.checking = true;
+        const missing = new Set();
+        try {
+            for (let page = 1, pages = 1; page <= pages; page++) {
+                const result = await this.orm.silent.call(
+                    "lqa.retailers.publisher.service",
+                    "check_folder_catalog",
+                    [folder.id, page]
+                );
+                if (token !== this.catalogToken) {
+                    return;
+                }
+                if (!result.configured) {
+                    return;
+                }
+                pages = result.total_pages;
+                catalog.checked += result.checked;
+                result.missing.forEach((id) => missing.add(id));
+            }
+            catalog.missing = [...missing];
+            this.rememberCatalog();
+        } catch {
+            // Se puede volver a intentar con Actualizar.
+        } finally {
+            if (token === this.catalogToken) {
+                catalog.checking = false;
+            }
+        }
+    }
+
+    rememberCatalog() {
+        const { folderId, missing, notFound } = this.state.catalog;
+        this.catalogCache.set(folderId, { missing: [...missing], notFound: [...notFound] });
+    }
+
+    async resyncMissing() {
+        const catalog = this.state.catalog;
+        if (catalog.syncing) {
+            return;
+        }
+        const pending = [...catalog.missing, ...catalog.notFound];
+        if (!pending.length) {
+            return;
+        }
+        const token = this.catalogToken;
+        catalog.missing = pending;
+        catalog.notFound = [];
+        catalog.syncing = true;
+        catalog.stopping = false;
+        catalog.syncTotal = pending.length;
+        catalog.syncDone = 0;
+        let received = 0;
+        let failures = 0;
+        let lastError = null;
+        for (let index = 0; index < pending.length; index += RESYNC_BATCH) {
+            if (catalog.stopping || failures >= RESYNC_MAX_FAILURES) {
+                break;
+            }
+            const batch = pending.slice(index, index + RESYNC_BATCH);
+            try {
+                const result = await this.orm.silent.call(
+                    "lqa.retailers.publisher.service",
+                    "resync_products",
+                    [batch]
+                );
+                failures = 0;
+                result.products.forEach((product) =>
+                    this.resynced.set(product.product_id, product)
+                );
+                received += result.products.length;
+                // Otra carpeta, u otra pantalla: lo que llego ya quedo guardado.
+                if (token !== this.catalogToken) {
+                    return;
+                }
+                const solved = new Set(batch);
+                catalog.missing = catalog.missing.filter((id) => !solved.has(id));
+                catalog.notFound.push(...result.not_found);
+                this.rememberCatalog();
+                this.applyResynced();
+            } catch (error) {
+                failures++;
+                lastError = error;
+                if (token !== this.catalogToken) {
+                    return;
+                }
+            }
+            catalog.syncDone += batch.length;
+        }
+        catalog.syncing = false;
+        catalog.stopping = false;
+        if (received) {
+            this.notification.add(
+                `Llegaron los datos de ${this.formatNumber(received)} ${
+                    received === 1 ? "producto" : "productos"
+                }.`,
+                { type: "success" }
+            );
+        }
+        if (lastError) {
+            this.notifyError(lastError, "No se pudieron traer los datos de algunos productos.");
+        }
+    }
+
+    stopResync() {
+        this.state.catalog.stopping = true;
+    }
+
+    applyResynced() {
+        for (const product of this.state.products) {
+            const fresh = this.resynced.get(String(product.product_id).toUpperCase());
+            if (fresh && product.catalog_state) {
+                product.title = fresh.title || product.title;
+                product.price = fresh.price;
+                product.stock = fresh.stock;
+                product.catalog_state = "synced";
+            }
+        }
+    }
+
+    productTitle(product) {
+        if (product.catalog_state === "missing") {
+            return "Sin datos en Catalog Sync";
+        }
+        if (product.catalog_state === "fresh") {
+            return "Datos recién traídos";
+        }
+        return product.title;
+    }
+
     async loadFolders(preferredFolderId = this.state.selectedFolderId) {
         this.state.loadingFolders = true;
         try {
@@ -217,6 +425,7 @@ export class LqaRetailersPublisher extends Component {
         this.state.filtersOpen = false;
         this.state.addOpen = false;
         this.state.copiedId = false;
+        this.resetCatalog();
         this.clearProductSelection();
         await this.loadFolderProducts();
     }
@@ -225,6 +434,7 @@ export class LqaRetailersPublisher extends Component {
         if (!this.selectedFolder) {
             this.state.products = [];
             this.state.pagination = {};
+            this.resetCatalog();
             return;
         }
         this.state.loadingProducts = true;
@@ -237,6 +447,8 @@ export class LqaRetailersPublisher extends Component {
             this.state.products = response.products || [];
             this.state.pagination = response.pagination || {};
             this.state.filters.page = this.state.pagination.page || 1;
+            this.applyResynced();
+            this.checkCatalog();
             // Con filtros, total es lo que matchea, no lo que tiene la carpeta.
             if (!this.activeFilterCount) {
                 this.selectedFolder.product_count = this.state.pagination.total || 0;
@@ -304,6 +516,7 @@ export class LqaRetailersPublisher extends Component {
             this.state.manual.sellerSku = "";
             this.state.filters.page = 1;
             await this.loadFolderProducts();
+            this.recheckCatalog();
             this.notification.add(
                 `${this.formatNumber(result.count)} producto agregado a la carpeta.`,
                 { type: "success" }
@@ -361,6 +574,7 @@ export class LqaRetailersPublisher extends Component {
             this.clearUpload();
             this.state.filters.page = 1;
             await this.loadFolderProducts();
+            this.recheckCatalog();
             this.notification.add(
                 `${this.formatNumber(result.count)} productos agregados en ${this.formatNumber(result.batches)} lote(s).`,
                 { type: "success" }
@@ -546,6 +760,7 @@ export class LqaRetailersPublisher extends Component {
                 this.state.filters.page -= 1;
                 await this.loadFolderProducts();
             }
+            this.recheckCatalog();
             this.notification.add(
                 `${this.formatNumber(result.count)} productos eliminados de la carpeta.`,
                 { type: "success" }

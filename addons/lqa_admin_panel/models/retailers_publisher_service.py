@@ -55,6 +55,17 @@ class LqaRetailersPublisherService(models.AbstractModel):
     CATALOG_ENRICH_CONCURRENCY = 8
     CATALOG_ENRICH_STACK_BYTES = 1024 * 1024
     CATALOG_ENRICH_TIMEOUT = 15
+    # Revisar una carpeta y traer lo que falta se hace de a tandas cortas que
+    # pide la pantalla: Odoo corre con 2 workers y un pedido de varios minutos
+    # dejaria uno ocupado. La consulta en vivo acepta hasta 100 MLA; traer
+    # datos va de a 20 porque es lo que Catalog Sync le pide a Mercado Libre
+    # por vez.
+    CATALOG_CHECK_PAGE_SIZE = 200
+    CATALOG_LOOKUP_BATCH = 100
+    CATALOG_LOOKUP_TIMEOUT = 20
+    CATALOG_RESYNC_BATCH = 20
+    CATALOG_RESYNC_TIMEOUT = 90
+    UNTITLED_PRODUCT = "Producto sin titulo"
     MAX_UPLOAD_BYTES = 20 * 1024 * 1024
     MAX_XLSX_XML_BYTES = 40 * 1024 * 1024
     BULK_BATCH_SIZE = 500
@@ -994,7 +1005,7 @@ class LqaRetailersPublisherService(models.AbstractModel):
                 self._first(product, "title", "name", "productName")
                 or self._first(item, "title", "name")
             )
-            or "Producto sin titulo",
+            or self.UNTITLED_PRODUCT,
             "image": self._clean(
                 self._first(
                     product,
@@ -1094,11 +1105,11 @@ class LqaRetailersPublisherService(models.AbstractModel):
         finally:
             threading.stack_size(previous_stack)
 
-        missing = 0
+        missing = []
         for product in products:
             data = found.get(product.get("product_id"))
             if not data:
-                missing += 1
+                missing.append(product)
                 continue
             thumbnail = self._clean(data.get("thumbnail"))
             if thumbnail.startswith("http://"):
@@ -1121,10 +1132,171 @@ class LqaRetailersPublisherService(models.AbstractModel):
         if missing:
             _logger.info(
                 "Catalog Sync no devolvio %s de %s productos de la carpeta",
-                missing,
+                len(missing),
                 len(products),
             )
+            self._flag_missing_products(missing)
         return products
+
+    def _flag_missing_products(self, products):
+        """Distingue lo que Catalog Sync no tiene de lo que recien entro.
+
+        El catalogo se lee de una copia que se refresca cada 30 minutos: un
+        producto recien traido ya se puede publicar, pero todavia no aparece
+        ahi. La consulta en vivo lo aclara. Sin clave, o si falla, no se marca
+        nada: no saber no es lo mismo que faltar.
+        """
+        try:
+            live = self._catalog_lookup([product["product_id"] for product in products])
+        except UserError:
+            return
+        if live is None:
+            return
+        for product in products:
+            row = live.get(product["product_id"])
+            if not row:
+                product["catalog_state"] = "missing"
+                continue
+            product["catalog_state"] = "fresh"
+            product["price"] = self._as_float(row.get("price"), product.get("price"))
+
+    def _catalog_service_request(self, method, path, **kwargs):
+        """Llama a Catalog Sync con la clave interna. None si no hay clave."""
+        catalog = self.env["lqa.mercadolibre.catalog.service"]
+        api_key = catalog._catalog_api_key()
+        if not api_key:
+            return None
+        base = catalog._catalog_endpoint().split("?", 1)[0].split("/analytics/", 1)[0]
+        response = self.env["lqa.api.client"].request_absolute_json(
+            method,
+            base.rstrip("/") + path,
+            headers={"x-internal-api-key": api_key},
+            **kwargs,
+        )
+        if not isinstance(response, dict):
+            raise UserError(
+                _("Catalog Sync API respondió algo que el panel no pudo leer.")
+            )
+        return response
+
+    def _catalog_lookup(self, item_ids):
+        """{MLA: datos} de los que Catalog Sync ya tiene completos, en vivo."""
+        item_ids = self._valid_mlas(item_ids)
+        found = {}
+        for offset in range(0, len(item_ids), self.CATALOG_LOOKUP_BATCH):
+            response = self._catalog_service_request(
+                "GET",
+                "/analytics/products/lookup",
+                params={
+                    "ids": ",".join(item_ids[offset : offset + self.CATALOG_LOOKUP_BATCH])
+                },
+                timeout=self.CATALOG_LOOKUP_TIMEOUT,
+            )
+            if response is None:
+                return None
+            rows = response.get("products")
+            if not isinstance(rows, list):
+                raise UserError(
+                    _("Catalog Sync API respondió algo que el panel no pudo leer.")
+                )
+            for row in rows:
+                # Sin estado es un MLA anotado al que todavia no le llego el
+                # detalle: no tiene titulo ni SKU y el publicador no lo encuentra.
+                if isinstance(row, dict) and row.get("status"):
+                    found[self._clean(row.get("itemId")).upper()] = row
+        return found
+
+    @classmethod
+    def _valid_mlas(cls, item_ids):
+        clean = (cls._clean(item_id).upper() for item_id in item_ids or [])
+        return list(
+            dict.fromkeys(item_id for item_id in clean if re.fullmatch(r"MLA\d+", item_id))
+        )
+
+    @api.model
+    def check_folder_catalog(self, folder_id, page=1):
+        """Que productos de una pagina de la carpeta no tiene Catalog Sync.
+
+        El publicador lee de ahi: un producto que falta se ve vacio en la
+        carpeta y al publicar falla con PRODUCT_NOT_FOUND.
+        """
+        self._check_access()
+        folder_id = self._normalize_folder_id(folder_id)
+        page = max(self._as_int(page, 1), 1)
+        if not self.env["lqa.mercadolibre.catalog.service"]._catalog_api_key():
+            return {"configured": False}
+        response = self.env["lqa.api.client"].request_absolute_json(
+            "GET",
+            self._favorites_url(folder_id),
+            params={
+                "page": page,
+                "limit": self.CATALOG_CHECK_PAGE_SIZE,
+                "sortOrder": "desc",
+            },
+            headers=self._madre_headers(),
+            timeout=self._timeout(),
+        )
+        items = self._extract_list(
+            response, ("favorites", "products", "items", "data", "results")
+        )
+        pagination = self._extract_pagination(response)
+        item_ids = self._valid_mlas(
+            self._normalize_favorite(item)["product_id"] for item in items
+        )
+        live = self._catalog_lookup(item_ids) or {}
+        return {
+            "configured": True,
+            "page": page,
+            "total_pages": self._as_int(pagination.get("totalPages"), 1),
+            "checked": len(items),
+            "missing": [item_id for item_id in item_ids if item_id not in live],
+        }
+
+    @api.model
+    def resync_products(self, item_ids):
+        """Le pide a Catalog Sync que traiga estos MLA de Mercado Libre ahora.
+
+        Escribe directo en su base, sin pasar por la cola de notificaciones.
+        """
+        self._check_access()
+        item_ids = self._valid_mlas(item_ids)
+        if not item_ids:
+            raise UserError(_("No hay productos para traer."))
+        if len(item_ids) > self.CATALOG_RESYNC_BATCH:
+            raise UserError(
+                _("Se pueden traer hasta %s productos por vez.")
+                % self.CATALOG_RESYNC_BATCH
+            )
+        response = self._catalog_service_request(
+            "POST",
+            "/internal/catalog-backfill/items/resync",
+            payload={"ids": item_ids},
+            timeout=self.CATALOG_RESYNC_TIMEOUT,
+        )
+        if response is None:
+            raise UserError(
+                _("Configurá la clave interna de Catalog Sync para traer los datos.")
+            )
+        rows = response.get("items")
+        if not isinstance(rows, list):
+            raise UserError(
+                _("Catalog Sync API respondió algo que el panel no pudo leer.")
+            )
+        products = [
+            {
+                "product_id": self._clean(row.get("itemId")).upper(),
+                "title": self._clean(row.get("title")),
+                "price": self._as_float(row.get("price"), None),
+                "stock": self._as_int(row.get("stock"), 0),
+            }
+            for row in rows
+            if isinstance(row, dict)
+        ]
+        received = {product["product_id"] for product in products}
+        return {
+            "products": products,
+            "not_found": [item_id for item_id in item_ids if item_id not in received],
+        }
 
     def _run_jobs_params(self, limit, offset, status):
         # madre filtra por estado del lado del servidor; filtrar en el panel

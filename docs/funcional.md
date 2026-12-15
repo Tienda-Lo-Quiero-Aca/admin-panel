@@ -176,6 +176,8 @@ flowchart LR
 
 **Carpetas.** Cada carpeta agrupa los productos a publicar, identificados por **MLA y SKU**. Se cargan uno por uno o desde un Excel (columnas `MLA` y `SKU`), y hay una plantilla para bajar. La lista muestra cuántos productos tiene cada carpeta. Se pueden sacar productos de una carpeta o **eliminarla entera**: eso borra la carpeta y sus productos **de forma permanente**, y si tiene productos pide escribir su nombre para confirmar.
 
+Al abrir una carpeta, el panel revisa si Catalog Sync tiene todos sus productos. Si faltan (suele pasar con publicaciones muy nuevas), aparece el aviso **productos sin datos**: se ven vacíos y pueden fallar al publicar. **Traer datos** los pide a Mercado Libre en el momento, de a 20, con avance y opción de detener. Hay que dejar la carpeta abierta hasta que termine; lo que ya llegó queda guardado. Si Mercado Libre no devuelve alguno, el aviso muestra cuáles. Un producto recién traído ya se puede publicar, aunque su detalle puede tardar hasta 30 minutos en verse al volver a entrar.
+
 **Publicar.** Elegís la carpeta y el destino, que hoy es solo Fravega. El resumen muestra cuántas publicaciones se van a crear y una **duración mínima estimada**: Fravega procesa hasta 30 SKU por minuto, así que 1.000 SKU tardan al menos media hora. Con carpetas grandes, crear la publicación tarda unos segundos; el botón queda bloqueado mientras tanto para no lanzar dos.
 
 **Seguimiento.** Abre el run recién lanzado (o el último) y lo actualiza solo cada 4 segundos mientras queda algo en curso. Muestra el avance y el resultado de cada SKU:

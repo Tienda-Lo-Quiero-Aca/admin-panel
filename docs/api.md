@@ -84,7 +84,7 @@ Madre es el servicio central de datos. El panel le pide cosas distintas según l
 - El listado de carpetas no trae cuántos productos tiene cada una. El panel lo pide aparte, una consulta por carpeta, hasta 6 en paralelo y con 20 segundos de tope en total. La lista se dibuja primero y los conteos llegan después.
 - Al crear una carpeta, Madre no devuelve su ID. El panel lo deduce buscando la de ID más alto con ese nombre.
 - Los productos de una carpeta se identifican por su MLA, y por ese mismo valor se borran.
-- Madre solo devuelve los productos de una carpeta que existen en su copia del catálogo de Mercado Libre. Un MLA mal tipeado, o uno todavía no sincronizado, queda guardado pero no se ve.
+- Madre devuelve todos los productos guardados en una carpeta, pero de la mayoría solo sabe el MLA y el SKU. Título, foto, marca, precio y stock salen de Catalog Sync.
 - Eliminar una carpeta es **definitivo**: borra la carpeta y todos sus productos.
 
 ---
@@ -139,6 +139,8 @@ Toda la facturación pasa por Invoice API, que es la que habla con Xubio. Creden
 - **Exportar a Excel** pide páginas de 1.000, en ciclos de 45 segundos.
 - **Importar MLAs** consulta los MLAs de a 5 por lote, 4 en paralelo, con un tope de 90 segundos por lote.
 - **Monitor** usa `GET /internal/live-status`, con `x-internal-api-key` y 10 segundos de timeout. La dirección sale de la misma *URL catálogo MercadoLibre*. La pide el servidor del panel: la clave no llega al navegador.
+- **Carpetas del Publicador** usa la misma clave para dos cosas. `GET /analytics/products/lookup` dice en vivo qué MLA tiene (de a 100): un MLA sin `status` cuenta como faltante, porque todavía no tiene detalle. `POST /internal/catalog-backfill/items/resync` trae los que faltan (de a 20, 90 segundos de timeout), sin pasar por la cola de notificaciones. Products API lee de la misma base, así que lo que falta acá falla al publicar con `PRODUCT_NOT_FOUND`.
+- `performance` lee una copia que se refresca cada 30 minutos: lo recién traído ya se puede publicar, pero ahí aparece después.
 
 ### Pricing API
 

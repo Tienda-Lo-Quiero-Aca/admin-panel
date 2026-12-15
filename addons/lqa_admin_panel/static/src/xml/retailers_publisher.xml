@@ -12,7 +12,7 @@
                     type="button"
                     class="o_lqa_pubf__ghost"
                     t-att-disabled="state.loadingFolders"
-                    t-on-click="() => this.loadFolders()"
+                    t-on-click="() => this.refreshAll()"
                 >
                     <i t-att-class="state.loadingFolders ? 'fa fa-refresh fa-spin' : 'fa fa-refresh'"/>
                     Actualizar
@@ -127,6 +127,11 @@
                                         ID <t t-esc="selectedFolder.id"/>
                                         <i t-att-class="state.copiedId ? 'fa fa-check' : 'fa fa-clone'"/>
                                     </button>
+                                    <span t-if="state.catalog.checking" class="o_lqa_pubf__checking">
+                                        <i class="fa fa-circle-o-notch fa-spin"/>
+                                        Revisando datos: <t t-esc="formatNumber(state.catalog.checked)"/>
+                                        <t t-if="state.pagination.total and !activeFilterCount"> de <t t-esc="formatNumber(state.pagination.total)"/></t>
+                                    </span>
                                 </div>
                             </div>
                             <div class="o_lqa_pubf__folder_actions">
@@ -159,6 +164,61 @@
                                     Publicar
                                 </button>
                             </div>
+                        </div>
+
+                        <!-- Productos que Catalog Sync no tiene -->
+                        <div t-if="catalogNotice" class="o_lqa_pubf__card o_lqa_pubf__missing" role="status">
+                            <i t-att-class="state.catalog.syncing ? 'fa fa-cloud-download' : 'fa fa-exclamation-triangle'"/>
+                            <div t-if="state.catalog.syncing" class="o_lqa_pubf__missing_text">
+                                <strong>
+                                    Trayendo datos:
+                                    <t t-esc="formatNumber(state.catalog.syncDone)"/> de <t t-esc="formatNumber(state.catalog.syncTotal)"/>
+                                </strong>
+                                <div class="o_lqa_pubf__progress">
+                                    <span t-att-style="'width:' + syncPercent + '%'"/>
+                                </div>
+                                <small>Dejá esta carpeta abierta hasta que termine. Si salís, lo que ya llegó queda guardado.</small>
+                            </div>
+                            <div t-elif="state.catalog.missing.length" class="o_lqa_pubf__missing_text">
+                                <strong>
+                                    <t t-esc="formatNumber(state.catalog.missing.length + state.catalog.notFound.length)"/>
+                                    <t t-if="state.catalog.missing.length + state.catalog.notFound.length === 1"> producto sin datos</t>
+                                    <t t-else=""> productos sin datos</t>
+                                </strong>
+                                <small>Catalog Sync todavía no los tiene: se ven vacíos y pueden fallar al publicar. Traelos antes de publicar la carpeta.</small>
+                            </div>
+                            <div t-else="" class="o_lqa_pubf__missing_text">
+                                <strong>
+                                    Mercado Libre no devolvió
+                                    <t t-esc="formatNumber(state.catalog.notFound.length)"/>
+                                    <t t-if="state.catalog.notFound.length === 1"> producto</t>
+                                    <t t-else=""> productos</t>
+                                </strong>
+                                <small t-att-title="state.catalog.notFound.join(', ')">
+                                    Puede que el MLA esté mal o que la publicación ya no exista:
+                                    <t t-esc="state.catalog.notFound.slice(0, 3).join(', ')"/><t t-if="state.catalog.notFound.length > 3">…</t>
+                                </small>
+                            </div>
+                            <button
+                                t-if="state.catalog.syncing"
+                                type="button"
+                                class="o_lqa_pubf__ghost"
+                                t-att-disabled="state.catalog.stopping"
+                                t-on-click="stopResync"
+                            >
+                                <t t-if="state.catalog.stopping">Deteniendo…</t>
+                                <t t-else="">Detener</t>
+                            </button>
+                            <button
+                                t-else=""
+                                type="button"
+                                t-att-class="state.catalog.missing.length ? 'o_lqa_pubf__primary' : 'o_lqa_pubf__ghost'"
+                                t-on-click="resyncMissing"
+                            >
+                                <i class="fa fa-cloud-download"/>
+                                <t t-if="state.catalog.missing.length">Traer datos</t>
+                                <t t-else="">Reintentar</t>
+                            </button>
                         </div>
 
                         <!-- Panel para agregar -->
@@ -381,7 +441,11 @@
                                                         <i t-else="" class="fa fa-image"/>
                                                     </div>
                                                     <div class="o_lqa_pubf__product_text">
-                                                        <strong t-att-title="product.title" t-esc="product.title"/>
+                                                        <strong
+                                                            t-att-class="product.catalog_state === 'missing' ? 'is-missing' : ''"
+                                                            t-att-title="product.catalog_state === 'fresh' ? 'Ya está en Catalog Sync y se puede publicar. El detalle se ve acá en hasta 30 minutos.' : productTitle(product)"
+                                                            t-esc="productTitle(product)"
+                                                        />
                                                         <div class="o_lqa_pubf__codes">
                                                             <a
                                                                 t-if="productUrl(product)"
@@ -399,12 +463,21 @@
                                                 </div>
                                             </td>
                                             <td class="o_lqa_pubf__brand" t-esc="product.brand || '—'"/>
-                                            <td class="is-num is-strong" t-esc="formatCurrency(product.price)"/>
-                                            <td class="is-num">
-                                                <span t-att-class="product.stock ? '' : 'o_lqa_pubf__zero'" t-esc="formatNumber(product.stock)"/>
-                                            </td>
-                                            <td class="is-num" t-esc="formatNumber(product.visits)"/>
-                                            <td class="is-num" t-esc="formatNumber(product.orders)"/>
+                                            <t t-if="product.catalog_state === 'missing'">
+                                                <td class="is-num">—</td>
+                                                <td class="is-num">—</td>
+                                                <td class="is-num">—</td>
+                                                <td class="is-num">—</td>
+                                            </t>
+                                            <t t-else="">
+                                                <td class="is-num is-strong" t-esc="formatCurrency(product.price)"/>
+                                                <td t-if="product.catalog_state === 'fresh'" class="is-num">—</td>
+                                                <td t-else="" class="is-num">
+                                                    <span t-att-class="product.stock ? '' : 'o_lqa_pubf__zero'" t-esc="formatNumber(product.stock)"/>
+                                                </td>
+                                                <td class="is-num" t-esc="formatNumber(product.visits)"/>
+                                                <td class="is-num" t-esc="formatNumber(product.orders)"/>
+                                            </t>
                                         </tr>
                                     </tbody>
                                 </table>

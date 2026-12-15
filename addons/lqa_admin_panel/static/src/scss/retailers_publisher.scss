@@ -664,6 +664,82 @@ $pubf-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
 // ---------------------------------------------------------------- agregar
 
+.o_lqa_pubf__checking {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: $pubf-muted;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.o_lqa_pubf__missing {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-color: #f3dcae;
+    background: #fffaf0;
+
+    > i {
+        flex: none;
+        color: #b26a00;
+        font-size: 18px;
+    }
+
+    > button {
+        flex: none;
+    }
+}
+
+.o_lqa_pubf__missing_text {
+    flex: 1;
+    min-width: 0;
+
+    strong,
+    small {
+        display: block;
+    }
+
+    strong {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    small {
+        margin-top: 2px;
+        color: $pubf-ink-soft;
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+}
+
+.o_lqa_pubf__progress {
+    height: 6px;
+    margin: 8px 0 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: #f3e4c4;
+
+    span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: $pubf-navy;
+        transition: width 0.3s ease;
+    }
+}
+
+@media (max-width: 720px) {
+    .o_lqa_pubf__missing {
+        flex-wrap: wrap;
+
+        > button {
+            width: 100%;
+        }
+    }
+}
+
 .o_lqa_pubf__add {
     display: grid;
     align-items: stretch;
@@ -1048,6 +1124,12 @@ $pubf-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
         line-height: 1.35;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
+
+        &.is-missing {
+            color: $pubf-muted;
+            font-style: italic;
+            font-weight: 500;
+        }
     }
 }
 

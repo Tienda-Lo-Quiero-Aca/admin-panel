@@ -125,6 +125,9 @@ Estos avisos aparecen cuando falta una dirección o una clave. Se cargan en **Aj
 | Fila *N* incompleta: productId y sellerSku son obligatorios. | Completar esa fila. |
 | No se pueden agregar más de 10000 productos por importación. | Dividir el archivo. |
 | Confirmá el borrado de la carpeta: es permanente. | Llega solo si se pidió borrar sin confirmar. Desde la pantalla, la confirmación es el modal. |
+| *N* productos sin datos. | Catalog Sync todavía no los tiene. Tocar **Traer datos** antes de publicar. |
+| Mercado Libre no devolvió *N* productos. | Revisar esos MLA: pueden estar mal escritos o la publicación ya no existe. |
+| Configurá la clave interna de Catalog Sync para traer los datos. | Cargarla en Ajustes → Panel Interno → Catalogo MercadoLibre. |
 | No hay fallidos para reintentar: ya están todos publicados en Fravega. | Nada: los fallidos de ese run ya quedaron publicados por otro. |
 
 ### Órdenes
