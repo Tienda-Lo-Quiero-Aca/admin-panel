@@ -87,6 +87,17 @@
         <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_promotions</field>
     </record>
 
+    <record id="panel_section_mercadolibre_monitor" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_mercadolibre"/>
+        <field name="name">Monitor</field>
+        <field name="code">monitor</field>
+        <field name="description">Qué está procesando Catalog Sync ahora: notificaciones, carga del catálogo y memoria.</field>
+        <field name="badge">Nuevo</field>
+        <field name="status">available</field>
+        <field name="sequence">40</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_monitor</field>
+    </record>
+
     <record id="panel_section_retailers_marketplaces" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_retailers"/>
         <field name="name">Marketplaces</field>

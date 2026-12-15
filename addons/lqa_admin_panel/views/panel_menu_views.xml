@@ -141,6 +141,11 @@
         <field name="tag">lqa_admin_panel.mercadolibre_promotions</field>
     </record>
 
+    <record id="action_lqa_mercadolibre_monitor" model="ir.actions.client">
+        <field name="name">Monitor</field>
+        <field name="tag">lqa_admin_panel.mercadolibre_monitor</field>
+    </record>
+
     <record id="action_lqa_settings" model="ir.actions.act_window">
         <field name="name">Configuracion</field>
         <field name="res_model">res.config.settings</field>
@@ -241,6 +246,15 @@
         parent="menu_lqa_mercadolibre"
         action="action_lqa_mercadolibre_promotions"
         sequence="40"
+        groups="lqa_admin_panel.group_lqa_commercial_user"
+    />
+
+    <menuitem
+        id="menu_lqa_mercadolibre_monitor"
+        name="Monitor"
+        parent="menu_lqa_mercadolibre"
+        action="action_lqa_mercadolibre_monitor"
+        sequence="50"
         groups="lqa_admin_panel.group_lqa_commercial_user"
     />
 

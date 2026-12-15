@@ -104,6 +104,19 @@ Las **acciones** disponibles son:
 
 Las acciones se ejecutan en segundo plano, así que la pantalla no se bloquea mientras la central procesa. Cada ejecución queda en el **historial**, con quién la pidió y el resultado.
 
+### Monitor
+
+Qué está procesando Catalog Sync en este momento, que es de donde salen el Catálogo y las Selecciones. Es solo de lectura y se actualiza sola cada 15 segundos mientras la pestaña está a la vista.
+
+| Bloque | Qué muestra |
+|---|---|
+| **Notificaciones de Mercado Libre** | Cuántas esperan, cuántas entran y se procesan por minuto, hace cuánto espera la más vieja y en cuánto se pone al día. |
+| **Carga del catálogo** | El avance de la última corrida, las tandas hechas, pendientes y fallidas, la hora estimada de fin y la cola por tipo de trabajo. |
+| **Memoria de Redis** | Cuánta memoria usan las colas. Avisa desde el 80%. |
+| **Trabajando ahora** y **Últimos errores** | Hasta 10 trabajos de cada cola. |
+
+Un "—" significa que el dato todavía no se puede calcular, no que sea cero. **Pausada** quiere decir que la cola se frenó a propósito: lo que entra se acumula. Las horas son de Argentina.
+
 ---
 
 ## Automeli

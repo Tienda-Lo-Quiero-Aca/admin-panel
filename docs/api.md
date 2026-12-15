@@ -53,7 +53,7 @@ El sitio solo sirve los archivos de su lista: `README.md` y cinco páginas de `d
 | [Madre](#madre) | `https://api.madre.loquieroaca.com` | Varía por sección | Publicador, Órdenes, Retailers, Automeli, Promociones, Administración |
 | [Products API](#products-api) | `https://api.products.loquieroaca.com` | `x-api-key` | Publicar, Reintentar fallidas |
 | [Invoice API](#invoice-api) | `https://invoice.loquieroaca.com` | `x-internal-api-key` | Administración |
-| [Catalog Sync API](#catalog-sync-api) | `https://catalog-meli.loquieroaca.com` | Ninguna | Catálogo y Selecciones de MercadoLibre |
+| [Catalog Sync API](#catalog-sync-api) | `https://catalog-meli.loquieroaca.com` | Ninguna · `x-internal-api-key` en Monitor y exportación | Catálogo, Selecciones y Monitor de MercadoLibre |
 | [Pricing API](#pricing-api) | `https://api.price.loquieroaca.com` | `x-api-key` | Pricing |
 | [Eliminador](#eliminador) | `https://api.meli.loquieroaca.com` | `x-internal-api-key` | Eliminador |
 | [Central de Promociones](#central-de-promociones) | `http://cpe.loquieroaca.com` | `x-api-key` | Central de Promociones |
@@ -138,6 +138,7 @@ Toda la facturación pasa por Invoice API, que es la que habla con Xubio. Creden
 - **Guardar todo el filtro** en una carpeta pide páginas de 1.000, 4 en paralelo, en ciclos de 55 segundos que continúan cada minuto.
 - **Exportar a Excel** pide páginas de 1.000, en ciclos de 45 segundos.
 - **Importar MLAs** consulta los MLAs de a 5 por lote, 4 en paralelo, con un tope de 90 segundos por lote.
+- **Monitor** usa `GET /internal/live-status`, con `x-internal-api-key` y 10 segundos de timeout. La dirección sale de la misma *URL catálogo MercadoLibre*. La pide el servidor del panel: la clave no llega al navegador.
 
 ### Pricing API
 

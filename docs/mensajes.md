@@ -69,6 +69,7 @@ Estos avisos aparecen cuando falta una dirección o una clave. Se cargan en **Aj
 | Configurá el token interno de Madre para Retailers. | Lo mismo, para Órdenes de Retailers. |
 | Configurá la clave interna de Invoice ARCA. | *Clave interna Invoice ARCA* (`LQA_ACCOUNTING_INVOICE_API_KEY`). |
 | Configurá la clave interna de Madre para contabilidad. | *Clave interna Madre Contable* (`LQA_ACCOUNTING_MADRE_API_KEY`). |
+| Configurá la clave interna de Catalog Sync para ver el monitor. | *Clave interna Catalog Sync* (`LQA_CATALOG_SYNC_API_KEY`). |
 | Configurá la URL y la API key de Pricing. | *URL* y *API key Pricing MercadoLibre*. |
 | Configurá el endpoint de la Central de Promociones. | Las URLs de la Central de Promociones. |
 | Configurá la URL del catálogo MercadoLibre / Automeli. | La URL del catálogo correspondiente. |

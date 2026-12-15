@@ -75,13 +75,14 @@ config/                    configuración de Odoo
 | `lqa.mercadolibre.deletion.service` | `mercadolibre_deletion.py` | Eliminador |
 | `lqa.mercadolibre.pricing.service` | `mercadolibre_pricing.py` | Pricing |
 | `lqa.mercadolibre.promotions.service` | `mercadolibre_promotions_service.py` | Central de Promociones |
+| `lqa.mercadolibre.monitor.service` | `mercadolibre_monitor_service.py` | Monitor |
 | `lqa.automeli.catalog.service` | `automeli_catalog_service.py` | Automeli |
 | `lqa.retailers.service` | `retailers_service.py` | Marketplaces, catálogo de Retailers y Órdenes |
 | `lqa.retailers.publisher.service` | `retailers_publisher_service.py` | Publicador |
 | `lqa.accounting.service` | `accounting_arca.py` | Administración |
 | `lqa.user.management.service` | `user_management_service.py` | Usuarios y permisos |
 
-**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
+**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
 
 ---
 
@@ -139,7 +140,7 @@ Los parámetros se guardan como `lqa_admin_panel.<clave>`. Ajustes está en **Aj
 | URL catálogo MercadoLibre | `mercadolibre_catalog_url` | — | `https://catalog-meli.loquieroaca.com/analytics/products/performance` |
 | URL eliminador | `mercadolibre_delete_url` | `LQA_MERCADOLIBRE_DELETE_URL` | `https://api.meli.loquieroaca.com/meli/products/bulk/delete` |
 | Clave interna eliminador | `mercadolibre_delete_api_key` | `LQA_MERCADOLIBRE_DELETE_API_KEY` | — |
-| Clave interna Catalog Sync | `mercadolibre_catalog_api_key` | `LQA_CATALOG_SYNC_API_KEY` | — (sin ella la exportación a Excel pagina de a 1.000) |
+| Clave interna Catalog Sync | `mercadolibre_catalog_api_key` | `LQA_CATALOG_SYNC_API_KEY` | — (sin ella el Monitor no funciona y la exportación a Excel pagina de a 1.000) |
 | URL Pricing | `mercadolibre_pricing_url` | `LQA_MERCADOLIBRE_PRICING_URL` | `https://api.price.loquieroaca.com/internal/getProfit/details/bulk` |
 | API key Pricing | `mercadolibre_pricing_api_key` | `LQA_MERCADOLIBRE_PRICING_API_KEY` | — |
 | Timeout Pricing | `mercadolibre_pricing_timeout_seconds` | `LQA_MERCADOLIBRE_PRICING_TIMEOUT_SECONDS` | 300 |
