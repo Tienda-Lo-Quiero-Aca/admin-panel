@@ -108,6 +108,8 @@ Las acciones se ejecutan en segundo plano, así que la pantalla no se bloquea mi
 
 Qué está procesando Catalog Sync en este momento, que es de donde salen el Catálogo y las Selecciones. Es solo de lectura y se actualiza sola cada 15 segundos mientras la pestaña está a la vista.
 
+El título resume lo más importante que está pasando: si algo no avanza, si falta memoria, si hay una cola en pausa o si está todo en orden. El borde del botón de actualizar se va llenando hasta la próxima consulta.
+
 | Bloque | Qué muestra |
 |---|---|
 | **Notificaciones de Mercado Libre** | Cuántas esperan, cuántas entran y se procesan por minuto, hace cuánto espera la más vieja y en cuánto se pone al día. |

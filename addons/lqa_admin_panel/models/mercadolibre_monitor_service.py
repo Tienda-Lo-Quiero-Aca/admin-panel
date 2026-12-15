@@ -23,9 +23,12 @@ class LqaMercadolibreMonitorService(models.AbstractModel):
         catalog = self.env["lqa.mercadolibre.catalog.service"]
         api_key = catalog._catalog_api_key()
         if not api_key:
-            raise UserError(
-                _("Configurá la clave interna de Catalog Sync para ver el monitor.")
-            )
+            # No es una falla: la pantalla explica como cargarla, y solo a quien
+            # puede entrar a Ajustes le ofrece ir.
+            return {
+                "configured": False,
+                "can_configure": self.env.user.has_group("base.group_system"),
+            }
 
         status = self.env["lqa.api.client"].request_absolute_json(
             "GET",
@@ -41,7 +44,7 @@ class LqaMercadolibreMonitorService(models.AbstractModel):
             raise UserError(
                 _("Catalog Sync API respondió algo que el panel no pudo leer.")
             )
-        return status
+        return dict(status, configured=True)
 
     @staticmethod
     def _live_status_url(catalog_endpoint):

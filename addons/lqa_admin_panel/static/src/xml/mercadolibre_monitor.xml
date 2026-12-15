@@ -5,19 +5,25 @@
             <div class="o_lqa_mon__inner">
 
                 <header class="o_lqa_mon__header">
-                    <div class="o_lqa_mon__title">
-                        <img src="/lqa_admin_panel/static/src/img/mercadolibre-logo.png?v=2" alt="Mercado Libre"/>
-                        <div>
-                            <p>MercadoLibre</p>
-                            <h1>Monitor</h1>
-                        </div>
+                    <div class="o_lqa_mon__headline">
+                        <p t-esc="state.status ? 'MercadoLibre · Monitor' : 'MercadoLibre'"/>
+                        <t t-if="state.status">
+                            <t t-set="status" t-value="health"/>
+                            <h1>
+                                <i t-att-class="'o_lqa_mon__beacon ' + status.tone"/>
+                                <t t-esc="status.title"/>
+                            </h1>
+                            <span t-esc="status.detail"/>
+                        </t>
+                        <h1 t-else="">Monitor</h1>
                     </div>
-                    <div class="o_lqa_mon__live">
-                        <span t-if="state.receivedAt" t-att-class="state.error ? 'o_lqa_mon__updated is-stale' : 'o_lqa_mon__updated'">
-                            <i/>
-                            <t t-esc="updatedLabel"/>
-                        </span>
+                    <div t-if="!state.missingKey" class="o_lqa_mon__live">
+                        <span t-if="state.receivedAt" t-att-class="state.error ? 'o_lqa_mon__updated is-stale' : 'o_lqa_mon__updated'" t-esc="updatedLabel"/>
                         <button type="button" class="o_lqa_mon__refresh" t-att-disabled="state.loading" t-on-click="load" title="Actualizar ahora" aria-label="Actualizar ahora">
+                            <svg viewBox="0 0 44 44" aria-hidden="true">
+                                <circle cx="22" cy="22" r="20" pathLength="100"/>
+                                <circle class="is-value" cx="22" cy="22" r="20" pathLength="100" t-attf-style="stroke-dasharray: {{countdown}} 100"/>
+                            </svg>
                             <i t-att-class="state.loading ? 'fa fa-refresh fa-spin' : 'fa fa-refresh'"/>
                         </button>
                     </div>
@@ -32,169 +38,203 @@
                     </div>
                 </div>
 
-                <div t-if="!state.status and !state.error" class="o_lqa_mon__grid">
-                    <div class="o_lqa_mon__skeleton"/>
-                    <div class="o_lqa_mon__skeleton"/>
+                <section t-if="state.missingKey" class="o_lqa_mon__setup">
+                    <div class="o_lqa_mon__setupicon"><i class="fa fa-key"/></div>
+                    <h2>Falta conectar Catalog Sync</h2>
+                    <t t-if="state.canConfigure">
+                        <p>
+                            Cargá la clave una sola vez y el monitor empieza a mostrar datos. La misma clave
+                            activa la exportación rápida del catálogo.
+                        </p>
+                        <ol>
+                            <li>Abrí Ajustes y buscá <strong>Catalogo MercadoLibre</strong>.</li>
+                            <li>En el segundo campo, pegá la <strong>INTERNAL_API_KEY</strong> de Catalog Sync.</li>
+                            <li>Tocá <strong>Guardar</strong> (Save) y volvé acá.</li>
+                        </ol>
+                        <button type="button" class="o_lqa_mon__cta" t-on-click="openSettings">
+                            Abrir Ajustes
+                            <i class="fa fa-arrow-right"/>
+                        </button>
+                    </t>
+                    <p t-else="">Pedile a un administrador que cargue la clave interna de Catalog Sync en Ajustes.</p>
+                </section>
+
+                <div t-elif="!state.status and !state.error" class="o_lqa_mon__loading" role="status" aria-label="Cargando el monitor">
+                    <div class="is-hero"/>
+                    <div/>
+                    <div/>
                 </div>
 
                 <t t-if="state.status">
-                    <div class="o_lqa_mon__grid">
+                    <section class="o_lqa_mon__hero">
+                        <t t-set="badge" t-value="queueBadge(webhooks)"/>
+                        <div class="o_lqa_mon__herohead">
+                            <h2>Notificaciones de Mercado Libre</h2>
+                            <span t-att-class="'o_lqa_mon__badge ' + badge.tone">
+                                <i t-att-class="'fa ' + badge.icon"/>
+                                <t t-esc="badge.label"/>
+                            </span>
+                        </div>
 
-                        <section class="o_lqa_mon__card">
-                            <t t-set="badge" t-value="queueBadge(webhooks)"/>
-                            <div class="o_lqa_mon__cardhead">
-                                <div>
-                                    <h2>Notificaciones de Mercado Libre</h2>
-                                    <p>Cambios en publicaciones, precios y ofertas que avisa Mercado Libre.</p>
-                                </div>
-                                <span t-att-class="'o_lqa_mon__badge ' + badge.tone">
-                                    <i t-att-class="'fa ' + badge.icon"/>
-                                    <t t-esc="badge.label"/>
-                                </span>
+                        <div class="o_lqa_mon__flow">
+                            <div class="o_lqa_mon__end">
+                                <span>Entran</span>
+                                <strong t-esc="flow.entering.value"/>
+                                <small t-esc="flow.entering.hint"/>
                             </div>
-                            <div class="o_lqa_mon__hero">
-                                <strong t-esc="num(webhooks.waiting)"/>
+                            <div t-att-class="flow.entering.lane.className" aria-hidden="true"><i t-att-style="flow.entering.lane.style"/></div>
+                            <div t-att-class="webhooks.paused ? 'o_lqa_mon__node is-paused' : 'o_lqa_mon__node'">
+                                <strong t-esc="num(state.shown.waiting)"/>
                                 <span>en espera</span>
                             </div>
-                            <p t-if="webhooks.paused" class="o_lqa_mon__note">
-                                Lo que entra se acumula y se aplica cuando se reanude la cola.
-                            </p>
-                            <dl class="o_lqa_mon__stats">
-                                <div t-foreach="webhookStats" t-as="stat" t-key="stat.key">
-                                    <dt t-esc="stat.label"/>
-                                    <dd t-esc="stat.value"/>
-                                    <small t-if="stat.hint" t-esc="stat.hint"/>
+                            <div t-att-class="flow.leaving.lane.className" aria-hidden="true"><i t-att-style="flow.leaving.lane.style"/></div>
+                            <div class="o_lqa_mon__end is-out">
+                                <span>Se procesan</span>
+                                <strong t-esc="flow.leaving.value"/>
+                                <small t-esc="flow.leaving.hint"/>
+                            </div>
+                        </div>
+
+                        <div class="o_lqa_mon__herofoot">
+                            <dl>
+                                <div t-foreach="webhookFacts" t-as="fact" t-key="fact.key">
+                                    <dt t-esc="fact.label"/>
+                                    <dd t-esc="fact.value"/>
                                 </div>
                             </dl>
                             <t t-call="lqa_admin_panel.MercadolibreMonitorChart">
                                 <t t-set="data" t-value="chart(webhooks)"/>
                                 <t t-set="unit" t-value="'notificaciones'"/>
                             </t>
-                        </section>
+                        </div>
+                    </section>
 
+                    <div class="o_lqa_mon__grid">
                         <section class="o_lqa_mon__card">
-                            <t t-set="badge" t-value="queueBadge(backfill)"/>
                             <div class="o_lqa_mon__cardhead">
-                                <div>
-                                    <h2>Carga del catálogo</h2>
-                                    <p>Resincronización completa de las publicaciones, por tandas.</p>
-                                </div>
-                                <span t-att-class="'o_lqa_mon__badge ' + badge.tone">
-                                    <i t-att-class="'fa ' + badge.icon"/>
-                                    <t t-esc="badge.label"/>
+                                <h2>Carga del catálogo</h2>
+                                <span t-if="run" t-att-class="'o_lqa_mon__badge ' + (backfill.paused ? 'is-paused' : runBadge.tone)">
+                                    <i t-att-class="'fa ' + (backfill.paused ? 'fa-pause' : runBadge.icon)"/>
+                                    <t t-esc="backfill.paused ? 'Pausada' : runBadge.label"/>
                                 </span>
                             </div>
 
-                            <t t-if="run">
-                                <div class="o_lqa_mon__run">
-                                    <div class="o_lqa_mon__hero">
-                                        <strong><t t-esc="runPercent"/>%</strong>
-                                        <span t-if="run.status === 'scanning'">avance estimado</span>
-                                        <span t-else="">de la última corrida</span>
+                            <div t-if="run" class="o_lqa_mon__run">
+                                <div class="o_lqa_mon__ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" t-att-aria-valuenow="runPercent" aria-label="Avance de la carga">
+                                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                                        <circle cx="60" cy="60" r="52" pathLength="100"/>
+                                        <circle t-if="state.shown.percent" class="is-value" cx="60" cy="60" r="52" pathLength="100" t-attf-style="stroke-dasharray: {{state.shown.percent}} 100"/>
+                                    </svg>
+                                    <div>
+                                        <strong><t t-esc="state.shown.percent"/><small>%</small></strong>
+                                        <span t-if="run.status === 'scanning'">estimado</span>
                                     </div>
-                                    <span t-att-class="'o_lqa_mon__runstate ' + runBadge.tone">
-                                        <i t-att-class="'fa ' + runBadge.icon"/>
-                                        <t t-esc="runBadge.label"/>
-                                    </span>
                                 </div>
-                                <div class="o_lqa_mon__meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" t-att-aria-valuenow="runPercent" aria-label="Avance de la carga">
-                                    <span t-attf-style="width: {{runPercent}}%"/>
+                                <div class="o_lqa_mon__runbody">
+                                    <dl>
+                                        <div t-foreach="runStats" t-as="stat" t-key="stat.key">
+                                            <dt t-esc="stat.label"/>
+                                            <dd t-att-class="stat.tone" t-esc="stat.value"/>
+                                            <small t-if="stat.hint" t-esc="stat.hint"/>
+                                        </div>
+                                    </dl>
+                                    <p>
+                                        Empezó <t t-esc="time(run.started_at)"/> ·
+                                        <t t-esc="num(run.scan?.items)"/>
+                                        <t t-if="run.scan?.total"> de <t t-esc="num(run.scan.total)"/></t>
+                                        publicaciones recorridas
+                                    </p>
                                 </div>
-                                <p class="o_lqa_mon__note">
-                                    Empezó <t t-esc="time(run.started_at)"/> ·
-                                    <t t-esc="num(run.scan?.items)"/>
-                                    <t t-if="run.scan?.total"> de <t t-esc="num(run.scan.total)"/></t>
-                                    publicaciones recorridas
-                                </p>
-                                <dl class="o_lqa_mon__stats">
-                                    <div t-foreach="runStats" t-as="stat" t-key="stat.key">
-                                        <dt t-esc="stat.label"/>
-                                        <dd t-att-class="stat.tone" t-esc="stat.value"/>
-                                        <small t-if="stat.hint" t-esc="stat.hint"/>
-                                    </div>
-                                </dl>
-                            </t>
+                            </div>
                             <p t-else="" class="o_lqa_mon__empty" t-esc="emptyRunText"/>
 
                             <div class="o_lqa_mon__queue">
                                 <h3>
-                                    En la cola
-                                    <span><t t-esc="num(backfill.waiting)"/> en espera · <t t-esc="num(backfill.processed_per_minute)"/> por minuto</span>
+                                    <span><strong t-esc="num(backfill.waiting)"/> trabajos en la cola</span>
+                                    <span><t t-esc="num(backfill.processed_per_minute)"/> por minuto</span>
                                 </h3>
-                                <ul>
-                                    <li t-foreach="kinds" t-as="kind" t-key="kind.key" t-att-class="kind.isEmpty ? 'is-empty' : ''">
+                                <div t-if="hasSegments" class="o_lqa_mon__segments" aria-hidden="true">
+                                    <t t-foreach="kinds" t-as="kind" t-key="kind.key">
+                                        <i t-if="kind.count" t-att-class="'is-' + kind.key" t-attf-style="flex-grow: {{kind.width}}"/>
+                                    </t>
+                                </div>
+                                <ul t-if="backfill.waiting_by_kind">
+                                    <li t-foreach="kinds" t-as="kind" t-key="kind.key">
+                                        <i t-att-class="'is-' + kind.key"/>
                                         <span t-esc="kind.label"/>
                                         <strong t-esc="kind.value"/>
                                     </li>
                                 </ul>
                             </div>
+
                             <t t-call="lqa_admin_panel.MercadolibreMonitorChart">
                                 <t t-set="data" t-value="chart(backfill)"/>
                                 <t t-set="unit" t-value="'trabajos'"/>
                             </t>
                         </section>
+
+                        <div class="o_lqa_mon__side">
+                            <section t-att-class="'o_lqa_mon__card o_lqa_mon__redis ' + redis.tone">
+                                <div class="o_lqa_mon__gauge" role="img" t-att-aria-label="'Memoria usada: ' + redis.percent">
+                                    <svg viewBox="0 0 120 66" aria-hidden="true">
+                                        <path d="M 10 60 A 50 50 0 0 1 110 60" pathLength="100"/>
+                                        <path t-if="redis.width" class="is-value" d="M 10 60 A 50 50 0 0 1 110 60" pathLength="100" t-attf-style="stroke-dasharray: {{redis.width}} 100"/>
+                                    </svg>
+                                    <strong t-esc="redis.percent"/>
+                                </div>
+                                <div>
+                                    <h2>Memoria de Redis</h2>
+                                    <p t-esc="redis.detail"/>
+                                    <p t-if="redis.alert" class="o_lqa_mon__redisalert">
+                                        <i class="fa fa-exclamation-triangle"/>
+                                        <t t-esc="redis.alert"/>
+                                    </p>
+                                </div>
+                            </section>
+
+                            <section class="o_lqa_mon__card o_lqa_mon__activecard">
+                                <div class="o_lqa_mon__cardhead">
+                                    <h2>Trabajando ahora</h2>
+                                    <span class="o_lqa_mon__count" t-esc="num(activeTotal)"/>
+                                </div>
+                                <p t-if="!activeJobs.length" class="o_lqa_mon__empty">No hay trabajos en curso.</p>
+                                <ul t-else="" class="o_lqa_mon__active">
+                                    <li t-foreach="activeJobs" t-as="job" t-key="job.key" t-att-title="job.id">
+                                        <i/>
+                                        <div>
+                                            <strong t-esc="job.label"/>
+                                            <small>
+                                                <t t-esc="job.queue"/>
+                                                <t t-if="job.attempt > 1"> · intento <t t-esc="job.attempt"/></t>
+                                            </small>
+                                        </div>
+                                        <time t-esc="elapsed(job.started_at)"/>
+                                    </li>
+                                </ul>
+                            </section>
+                        </div>
                     </div>
 
-                    <section t-att-class="'o_lqa_mon__card o_lqa_mon__redis ' + redis.tone">
-                        <div>
-                            <h2>Memoria de Redis</h2>
-                            <p t-esc="redis.detail"/>
+                    <section class="o_lqa_mon__card">
+                        <div class="o_lqa_mon__cardhead">
+                            <h2>Últimos errores</h2>
+                            <span class="o_lqa_mon__muted"><t t-esc="num(failedTotal)"/> fallidos guardados</span>
                         </div>
-                        <div class="o_lqa_mon__meter" role="img" t-att-aria-label="'Memoria usada: ' + redis.percent">
-                            <span t-attf-style="width: {{redis.width}}%"/>
-                        </div>
-                        <strong t-esc="redis.percent"/>
-                        <span t-if="redis.alert" class="o_lqa_mon__redisalert">
-                            <i class="fa fa-exclamation-triangle"/>
-                            <t t-esc="redis.alert"/>
-                        </span>
+                        <p t-if="!failures.length" class="o_lqa_mon__empty">No hay trabajos fallidos.</p>
+                        <ul t-else="" class="o_lqa_mon__failures">
+                            <li t-foreach="failures" t-as="job" t-key="job.key">
+                                <div>
+                                    <strong t-esc="job.label"/>
+                                    <small t-esc="job.queue"/>
+                                </div>
+                                <div>
+                                    <p t-esc="job.reason || 'Sin motivo informado'"/>
+                                    <code t-if="job.id" t-esc="job.id" t-att-title="job.id"/>
+                                </div>
+                                <time t-esc="time(job.failed_at)"/>
+                            </li>
+                        </ul>
                     </section>
-
-                    <div class="o_lqa_mon__grid">
-                        <section class="o_lqa_mon__card">
-                            <div class="o_lqa_mon__listhead">
-                                <h2>Trabajando ahora</h2>
-                                <span t-esc="num(activeTotal)"/>
-                            </div>
-                            <p t-if="!activeJobs.length" class="o_lqa_mon__empty">No hay trabajos en curso.</p>
-                            <ul t-else="" class="o_lqa_mon__jobs">
-                                <li t-foreach="activeJobs" t-as="job" t-key="job.key">
-                                    <div>
-                                        <strong t-esc="job.label"/>
-                                        <code t-if="job.id" t-esc="job.id" t-att-title="job.id"/>
-                                    </div>
-                                    <div class="o_lqa_mon__jobmeta">
-                                        <span t-esc="job.queue"/>
-                                        <small>
-                                            Desde <t t-esc="time(job.started_at)"/>
-                                            <t t-if="job.attempt > 1"> · intento <t t-esc="job.attempt"/></t>
-                                        </small>
-                                    </div>
-                                </li>
-                            </ul>
-                        </section>
-
-                        <section class="o_lqa_mon__card">
-                            <div class="o_lqa_mon__listhead">
-                                <h2>Últimos errores</h2>
-                                <span><t t-esc="num(failedTotal)"/> fallidos guardados</span>
-                            </div>
-                            <p t-if="!failures.length" class="o_lqa_mon__empty">No hay trabajos fallidos.</p>
-                            <ul t-else="" class="o_lqa_mon__jobs">
-                                <li t-foreach="failures" t-as="job" t-key="job.key">
-                                    <div>
-                                        <strong t-esc="job.label"/>
-                                        <p t-esc="job.reason || 'Sin motivo informado'"/>
-                                        <code t-if="job.id" t-esc="job.id" t-att-title="job.id"/>
-                                    </div>
-                                    <div class="o_lqa_mon__jobmeta">
-                                        <span t-esc="job.queue"/>
-                                        <small t-esc="time(job.failed_at)"/>
-                                    </div>
-                                </li>
-                            </ul>
-                        </section>
-                    </div>
                 </t>
             </div>
         </div>
@@ -203,7 +243,7 @@
     <t t-name="lqa_admin_panel.MercadolibreMonitorChart">
         <div class="o_lqa_mon__chart">
             <h3>
-                Terminados por hora
+                <span>Terminados por hora</span>
                 <span t-if="!data.isEmpty"><t t-esc="data.total"/> en 24 h</span>
             </h3>
             <p t-if="data.isEmpty" class="o_lqa_mon__empty" t-esc="emptyChartText"/>
