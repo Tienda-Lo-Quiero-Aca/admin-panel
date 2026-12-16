@@ -1,6 +1,7 @@
-// Monitor (MercadoLibre -> Monitor). Tarjetas claras como el resto del panel y
-// una sola oscura, la del flujo de notificaciones, con el azul del menu y el
-// amarillo de Mercado Libre. Sin min()/max() de CSS: libsass los rompe.
+// Monitor (MercadoLibre -> Monitor). Arriba el mapa de las dos colas, la unica
+// tarjeta oscura; abajo los cuatro procesos y el paso a paso del elegido. El
+// amarillo es solo de las notificaciones. Sin min()/max() de CSS: libsass los
+// rompe.
 
 $mon-night: #171f38;
 $mon-night-line: rgba(255, 255, 255, 0.12);
@@ -13,14 +14,31 @@ $mon-muted: #5b6b80;
 $mon-border: #e3e9f1;
 $mon-track: #e9edf6;
 $mon-bg: #f4f6fa;
+// Neutro: los colores de proceso no pueden aparecer en el grafico.
+$mon-bar: #4a5b80;
 $mon-ok: #15803d;
 $mon-warn: #b45309;
 $mon-danger: #dc2626;
 $mon-radius: 20px;
 
+// Un color por proceso, el mismo en toda la pantalla. Los tres de la cola
+// compartida estan validados entre si para daltonismo.
+$mon-process: (
+    "webhooks": $mon-meli,
+    "catalog": #4450c9,
+    "visits": #e0772b,
+    "orders": #159a8c,
+);
+
 @keyframes o_lqa_mon_lane {
     to {
         transform: translateX(24px);
+    }
+}
+
+@keyframes o_lqa_mon_drop {
+    to {
+        background-position: 0 16px;
     }
 }
 
@@ -96,7 +114,7 @@ $mon-radius: 20px;
     dd,
     .o_lqa_mon__updated,
     .o_lqa_mon__node strong,
-    .o_lqa_mon__ring strong {
+    .o_lqa_mon__tabs strong {
         font-variant-numeric: tabular-nums;
     }
 }
@@ -344,31 +362,12 @@ $mon-radius: 20px;
 
 // ------------------------------------------------------------ piezas comunes
 
-.o_lqa_mon__card {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    min-width: 0;
-    padding: 22px 24px;
-    border: 1px solid $mon-border;
-    border-radius: $mon-radius;
-    background: #fff;
-}
-
-.o_lqa_mon__cardhead,
-.o_lqa_mon__herohead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
 .o_lqa_mon__badge {
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: 7px;
-    padding: 5px 12px;
+    gap: 6px;
+    padding: 4px 10px;
     border-radius: 999px;
     background: #eceefb;
     color: $mon-navy;
@@ -397,67 +396,80 @@ $mon-radius: 20px;
     }
 }
 
-.o_lqa_mon__count {
-    min-width: 28px;
-    padding: 3px 9px;
-    border-radius: 999px;
+.o_lqa_mon__meter {
+    overflow: hidden;
+    height: 8px;
+    border-radius: 4px;
     background: $mon-track;
-    font-size: 13px;
-    font-weight: 700;
-    text-align: center;
+
+    i {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+        background: $mon-blue;
+        transition: width 0.6s ease;
+    }
 }
 
-// ------------------------------------------------------------ flujo
+// ------------------------------------------------------------ mapa
 
-.o_lqa_mon__hero {
-    display: grid;
-    gap: 22px;
-    padding: 24px 28px 26px;
+.o_lqa_mon__map {
+    padding: 30px 32px 24px;
     border-radius: $mon-radius;
     background: $mon-night;
     color: #fff;
 
-    .o_lqa_mon__badge {
-        background: rgba(255, 255, 255, 0.1);
-        color: #fff;
-    }
+    footer {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 20px 48px;
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid $mon-night-line;
 
-    .o_lqa_mon__badge.is-warn {
-        color: #ffc46b;
+        > p {
+            max-width: 62ch;
+            color: $mon-night-muted;
+            font-size: 13px;
+            line-height: 1.5;
+        }
     }
 }
 
-.o_lqa_mon__flow {
+.o_lqa_mon__route {
     display: grid;
-    grid-template-columns: auto minmax(40px, 1fr) auto minmax(40px, 1fr) auto;
+    grid-template-columns: 190px minmax(32px, 1fr) 340px minmax(32px, 1fr) 190px;
     align-items: center;
     gap: 18px;
 }
 
-.o_lqa_mon__end {
-    min-width: 104px;
+.o_lqa_mon__stop {
+    > i {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        margin-bottom: 10px;
+        place-items: center;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.1);
+        font-size: 16px;
+    }
 
-    span,
-    small,
-    strong {
+    strong,
+    span {
         display: block;
     }
 
-    span,
-    small {
+    strong {
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    span {
         color: $mon-night-muted;
         font-size: 13px;
-    }
-
-    strong {
-        font-size: 34px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-    }
-
-    &.is-out {
-        text-align: right;
+        line-height: 1.45;
     }
 }
 
@@ -472,7 +484,7 @@ $mon-radius: 20px;
         display: block;
         height: 100%;
         margin-left: -24px;
-        background: radial-gradient(circle at 4px 4px, $mon-meli 0 3px, transparent 3.6px) 0 0 / 24px 8px repeat-x;
+        background: radial-gradient(circle at 4px 4px, #fff 0 3px, transparent 3.6px) 0 0 / 24px 8px repeat-x;
     }
 
     &.is-moving {
@@ -485,172 +497,64 @@ $mon-radius: 20px;
 }
 
 .o_lqa_mon__node {
-    min-width: 210px;
-    padding: 18px 28px 20px;
+    min-width: 0;
+    padding: 18px 22px;
     border-radius: 18px;
-    background: $mon-meli;
+    background: #fff;
     color: $mon-night;
     text-align: center;
 
-    strong,
-    span {
+    > strong,
+    > span {
         display: block;
     }
 
-    strong {
-        font-size: 48px;
+    > strong {
+        font-size: 40px;
         font-weight: 800;
-        letter-spacing: -0.04em;
-        line-height: 1.05;
+        letter-spacing: -0.035em;
+        line-height: 1.1;
     }
 
-    span {
+    > span {
+        font-size: 13px;
         font-weight: 600;
     }
 
+    &.is-meli {
+        background: $mon-meli;
+
+        > strong {
+            font-size: 48px;
+        }
+    }
+
     // En pausa pierde el amarillo: se ve detenida sin parecer un error.
-    &.is-paused {
+    &.is-meli.is-paused {
         background: rgba(255, 255, 255, 0.1);
         color: #fff;
     }
-}
 
-.o_lqa_mon__herofoot {
-    display: grid;
-    grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr);
-    gap: 36px;
-    padding-top: 20px;
-    border-top: 1px solid $mon-night-line;
-
-    dl {
-        display: grid;
-        align-content: space-between;
-        gap: 12px;
-    }
-
-    dt {
-        color: $mon-night-muted;
-        font-size: 13px;
-    }
-
-    dd {
-        font-size: 18px;
-        font-weight: 700;
-    }
-}
-
-// ------------------------------------------------------------ carga
-
-.o_lqa_mon__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: 18px;
-}
-
-.o_lqa_mon__run {
-    display: flex;
-    align-items: center;
-    gap: 32px;
-}
-
-.o_lqa_mon__ring {
-    position: relative;
-    flex: 0 0 auto;
-    width: 148px;
-    height: 148px;
-
-    svg {
-        width: 100%;
-        height: 100%;
-        transform: rotate(-90deg);
-    }
-
-    circle {
-        stroke: $mon-track;
-        stroke-width: 11;
-    }
-
-    .is-value {
-        stroke: $mon-blue;
-        stroke-linecap: round;
-    }
-
-    > div {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
+    ul {
         display: flex;
-        flex-direction: column;
-        align-items: center;
+        flex-wrap: wrap;
         justify-content: center;
+        gap: 4px 14px;
+        margin-top: 12px;
     }
 
-    strong {
-        font-size: 38px;
-        font-weight: 800;
-        letter-spacing: -0.04em;
-        line-height: 1;
-    }
-
-    strong small {
-        margin-left: 2px;
-        font-size: 18px;
-        font-weight: 700;
-    }
-
-    span {
-        margin-top: 4px;
-        color: $mon-muted;
+    li {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-size: 12px;
-    }
-}
+        white-space: nowrap;
 
-.o_lqa_mon__runbody {
-    flex: 1 1 auto;
-    min-width: 0;
-
-    dl {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px 20px;
-        margin-bottom: 14px;
-    }
-
-    dt,
-    dl small,
-    > p {
-        color: $mon-muted;
-        font-size: 13px;
-    }
-
-    dl small {
-        display: block;
-    }
-
-    dd {
-        font-size: 20px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-
-        &.is-danger {
-            color: $mon-danger;
+        i {
+            width: 9px;
+            height: 9px;
+            border-radius: 3px;
         }
-    }
-}
-
-.o_lqa_mon h3 {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 2px 12px;
-    color: $mon-muted;
-    font-size: 13px;
-
-    strong {
-        color: $mon-ink;
     }
 }
 
@@ -658,9 +562,10 @@ $mon-radius: 20px;
     display: flex;
     gap: 2px;
     overflow: hidden;
-    height: 14px;
-    margin: 10px 0 12px;
-    border-radius: 7px;
+    height: 10px;
+    margin-top: 12px;
+    border-radius: 5px;
+    background: $mon-track;
 
     i {
         flex: 0 1 0;
@@ -668,64 +573,438 @@ $mon-radius: 20px;
     }
 }
 
-.o_lqa_mon__queue {
-    ul {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px 22px;
+// La flecha que baja de una cola a la otra, al medio de las dos.
+.o_lqa_mon__link {
+    display: grid;
+    grid-template-columns: 1fr 8px 1fr;
+    align-items: center;
+    height: 64px;
+
+    i {
+        position: relative;
+        grid-column: 2;
+        height: 48px;
+        background: radial-gradient(circle at 4px 4px, #fff 0 3px, transparent 3.6px) 0 0 / 8px 16px repeat-y;
+        opacity: 0.4;
+
+        &.is-moving {
+            animation: o_lqa_mon_drop 0.9s linear infinite;
+            opacity: 1;
+        }
     }
 
-    li {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
+    p {
+        padding-left: 18px;
+        color: $mon-night-muted;
         font-size: 13px;
+    }
+}
+
+.o_lqa_mon__memory {
+    flex: 0 0 280px;
+
+    span {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+    }
+
+    small {
+        color: $mon-night-muted;
+        font-size: 12px;
+    }
+
+    .o_lqa_mon__meter {
+        margin: 6px 0 4px;
+        background: rgba(255, 255, 255, 0.14);
 
         i {
-            width: 9px;
-            height: 9px;
-            border-radius: 3px;
-        }
-
-        span {
-            color: $mon-muted;
+            background: #fff;
         }
     }
 
-    // Validados entre si para daltonismo; cada uno lleva nombre y numero.
-    .is-details {
-        background: #4450c9;
+    &.is-warn small,
+    &.is-danger small {
+        color: #ffc46b;
+        font-weight: 600;
     }
 
-    .is-visits {
-        background: #e0772b;
+    &.is-warn .o_lqa_mon__meter i {
+        background: #ffb340;
     }
 
-    .is-orders {
-        background: #159a8c;
+    &.is-danger .o_lqa_mon__meter i {
+        background: #ff6b6b;
+    }
+}
+
+// ------------------------------------------------------------ procesos
+
+.o_lqa_mon__tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+
+    button {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 18px 20px;
+        border: 1px solid $mon-border;
+        border-radius: $mon-radius;
+        background: #fff;
+        color: $mon-ink;
+        text-align: left;
+        transition: border-color 0.15s, box-shadow 0.15s;
+
+        &:hover {
+            border-color: #b9c3d6;
+        }
+
+        &:focus-visible {
+            outline: 3px solid rgba(68, 80, 201, 0.35);
+            outline-offset: 2px;
+        }
+
+        &.is-selected {
+            border-color: $mon-night;
+            box-shadow: 0 0 0 1px $mon-night;
+        }
     }
 
-    .is-scan {
-        background: #b04a9c;
+    strong {
+        margin-top: 12px;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
     }
 
-    .is-other {
-        background: #94a3b8;
+    .o_lqa_mon__badge {
+        align-self: flex-start;
+        margin-top: auto;
+    }
+
+    small,
+    p {
+        color: $mon-muted;
+        font-size: 13px;
+    }
+
+    p {
+        margin: 8px 0 14px;
+        line-height: 1.4;
+    }
+}
+
+.o_lqa_mon__tabhead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    > i {
+        display: grid;
+        flex: 0 0 auto;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border-radius: 10px;
+        color: #fff;
+
+        &.is-webhooks {
+            color: $mon-night;
+        }
+    }
+
+    > b {
+        font-size: 15px;
+    }
+}
+
+// ------------------------------------------------------------ el elegido
+
+.o_lqa_mon__detail {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    border: 1px solid $mon-border;
+    border-radius: $mon-radius;
+    background: #fff;
+
+    > div {
+        min-width: 0;
+        padding: 26px 28px;
+    }
+}
+
+.o_lqa_mon__now,
+.o_lqa_mon__errors {
+    border-left: 1px solid $mon-border;
+}
+
+.o_lqa_mon__history,
+.o_lqa_mon__errors {
+    border-top: 1px solid $mon-border;
+}
+
+.o_lqa_mon .o_lqa_mon__steps {
+    margin-top: 20px;
+    padding: 0;
+    counter-reset: step;
+    list-style: none;
+
+    li {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px 24px;
+        padding: 0 0 24px 48px;
+        counter-increment: step;
+
+        &::before {
+            position: absolute;
+            z-index: 1;
+            top: 0;
+            left: 0;
+            display: grid;
+            width: 30px;
+            height: 30px;
+            place-items: center;
+            border-radius: 50%;
+            color: #fff;
+            content: counter(step);
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        &::after {
+            position: absolute;
+            top: 30px;
+            bottom: 0;
+            left: 14px;
+            width: 2px;
+            background: $mon-border;
+            content: "";
+        }
+
+        &:last-child {
+            padding-bottom: 0;
+        }
+
+        &:last-child::after {
+            display: none;
+        }
+    }
+
+    &.is-webhooks li::before {
+        color: $mon-night;
+    }
+
+    h3 {
+        padding-top: 4px;
+        color: $mon-ink;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    p {
+        max-width: 58ch;
+        margin-top: 2px;
+        color: $mon-muted;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    li > span {
+        flex: 0 0 auto;
+        max-width: 46%;
+        padding: 5px 12px;
+        border-radius: 10px;
+        background: $mon-bg;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+    }
+}
+
+.o_lqa_mon__now {
+    h3 {
+        margin: 22px 0 6px;
+        color: $mon-ink;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    dl {
+        margin-top: 10px;
+
+        > div {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 10px 0;
+            border-bottom: 1px solid $mon-border;
+        }
+    }
+
+    dt {
+        color: $mon-muted;
+        font-size: 13px;
+
+        small {
+            display: block;
+            font-size: 12px;
+        }
+    }
+
+    dd {
+        font-size: 16px;
+        font-weight: 700;
+        text-align: right;
+
+        &.is-danger {
+            color: $mon-danger;
+        }
+    }
+}
+
+.o_lqa_mon__note {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px !important;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: $mon-bg;
+    font-size: 13px;
+    line-height: 1.45;
+
+    i {
+        margin-top: 3px;
+        color: $mon-blue;
+    }
+}
+
+.o_lqa_mon__progress {
+    margin-top: 14px;
+
+    > div:first-child {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        color: $mon-muted;
+        font-size: 13px;
+    }
+
+    strong {
+        color: $mon-ink;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1;
+    }
+}
+
+.o_lqa_mon__jobs li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+
+    > i {
+        flex: 0 0 auto;
+        width: 9px;
+        height: 9px;
+        border-radius: 3px;
+    }
+
+    > div {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    strong,
+    small {
+        display: block;
+        font-size: 13px;
+    }
+
+    strong {
+        font-weight: 600;
+    }
+
+    small,
+    time {
+        color: $mon-muted;
+        font-size: 12px;
+    }
+}
+
+.o_lqa_mon__errors {
+    li {
+        padding: 14px 0;
+        border-bottom: 1px solid $mon-border;
+    }
+
+    li > strong {
+        display: block;
+        overflow-wrap: anywhere;
+        font-weight: 700;
+    }
+
+    li > b {
+        float: right;
+        margin-left: 12px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: #fde8e8;
+        color: #b91c1c;
+        font-size: 12px;
+    }
+
+    li p {
+        margin: 2px 0 4px;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    small,
+    summary {
+        color: $mon-muted;
+        font-size: 12px;
+    }
+
+    summary {
+        margin-top: 4px;
+        cursor: pointer;
+    }
+
+    code {
+        display: block;
+        padding: 4px 0 0;
+        background: none;
+        color: $mon-muted;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+    }
+
+    > p {
+        margin-top: 12px;
+    }
+}
+
+@each $name, $color in $mon-process {
+    .o_lqa_mon__segments .is-#{$name},
+    .o_lqa_mon__node li .is-#{$name},
+    .o_lqa_mon__jobs .is-#{$name},
+    .o_lqa_mon__tabhead > .is-#{$name},
+    .o_lqa_mon__steps.is-#{$name} li::before {
+        background: $color;
     }
 }
 
 // ------------------------------------------------------------ grafico
-
-.o_lqa_mon__chart {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-
-    > .o_lqa_mon__empty {
-        margin-top: 8px;
-    }
-}
 
 .o_lqa_mon__plot {
     position: relative;
@@ -746,7 +1025,7 @@ $mon-radius: 20px;
 .o_lqa_mon__bars {
     display: flex;
     flex: 1 1 auto;
-    min-height: 92px;
+    min-height: 150px;
 }
 
 .o_lqa_mon__col {
@@ -782,20 +1061,12 @@ $mon-radius: 20px;
     left: 2px;
     min-height: 2px;
     border-radius: 5px 5px 2px 2px;
-    background: $mon-blue;
+    background: $mon-bar;
     transition: height 0.5s ease, opacity 0.15s;
 
     // La hora en curso todavia suma: rayada, para no leerla como una caida.
     &.is-current {
-        background: repeating-linear-gradient(135deg, $mon-blue 0 3px, #b7bdee 3px 6px);
-    }
-
-    .o_lqa_mon__hero & {
-        background: $mon-meli;
-    }
-
-    .o_lqa_mon__hero &.is-current {
-        background: repeating-linear-gradient(135deg, $mon-meli 0 3px, #6e6b3a 3px 6px);
+        background: repeating-linear-gradient(135deg, $mon-bar 0 3px, #c3cbdc 3px 6px);
     }
 
     .o_lqa_mon__bars:hover .o_lqa_mon__col:not(:hover) & {
@@ -841,207 +1112,16 @@ $mon-radius: 20px;
     }
 }
 
-// Va despues de las reglas generales del grafico para ganarles.
-.o_lqa_mon .o_lqa_mon__hero {
-    h3,
-    em,
-    .o_lqa_mon__max,
-    .o_lqa_mon__empty {
-        color: $mon-night-muted;
-    }
-}
-
-// ------------------------------------------------------------ columna derecha
-
-.o_lqa_mon__side {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    min-width: 0;
-}
-
-.o_lqa_mon .o_lqa_mon__redis {
-    flex-direction: row;
-    align-items: center;
-
-    p {
-        color: $mon-muted;
-        font-size: 13px;
-    }
-
-    .o_lqa_mon__redisalert {
-        margin-top: 4px;
-        color: $mon-warn;
-        font-weight: 700;
-
-        i {
-            margin-right: 6px;
-        }
-    }
-
-    &.is-warn .is-value {
-        stroke: $mon-warn;
-    }
-
-    &.is-danger .is-value {
-        stroke: $mon-danger;
-    }
-
-    &.is-danger .o_lqa_mon__redisalert {
-        color: $mon-danger;
-    }
-}
-
-.o_lqa_mon__gauge {
-    position: relative;
-    flex: 0 0 auto;
-    width: 116px;
-
-    path {
-        stroke: $mon-track;
-        stroke-width: 11;
-        stroke-linecap: round;
-    }
-
-    .is-value {
-        stroke: $mon-blue;
-        transition: stroke-dasharray 0.6s ease;
-    }
-
-    strong {
-        position: absolute;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        font-size: 22px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1;
-        text-align: center;
-    }
-}
-
-// La lista no estira la fila: si hay muchos, se desplaza adentro.
-.o_lqa_mon__activecard {
-    flex: 1 1 0;
-    min-height: 260px;
-}
-
-.o_lqa_mon__active {
-    flex: 1 1 0;
-    overflow-y: auto;
-    min-height: 0;
-
-    li {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 9px 0;
-    }
-
-    li > i {
-        flex: 0 0 auto;
-        width: 8px;
-        height: 8px;
-        margin-left: 2px;
-        border-radius: 50%;
-        background: $mon-blue;
-    }
-
-    li > div {
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-    strong,
-    small {
-        display: block;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    strong {
-        font-size: 13px;
-        font-weight: 600;
-    }
-
-    small {
-        color: $mon-muted;
-        font-size: 12px;
-    }
-
-    time {
-        flex: 0 0 auto;
-        font-size: 13px;
-        font-weight: 600;
-    }
-}
-
-// ------------------------------------------------------------ errores
-
-.o_lqa_mon__failures {
-    li {
-        display: grid;
-        grid-template-columns: 210px minmax(0, 1fr) auto;
-        gap: 4px 24px;
-        padding: 12px 0;
-        border-top: 1px solid $mon-border;
-    }
-
-    li:last-child {
-        padding-bottom: 0;
-    }
-
-    strong,
-    small {
-        display: block;
-    }
-
-    strong {
-        font-size: 13px;
-        font-weight: 600;
-    }
-
-    small,
-    time {
-        color: $mon-muted;
-        font-size: 12px;
-    }
-
-    p {
-        overflow-wrap: anywhere;
-        font-size: 13px;
-    }
-
-    code {
-        display: block;
-        overflow: hidden;
-        padding: 0;
-        background: none;
-        color: $mon-muted;
-        font-size: 11px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-}
-
 // ------------------------------------------------------------ pantallas chicas
 
-@media (max-width: 1150px) {
-    .o_lqa_mon__grid,
-    .o_lqa_mon__herofoot {
-        grid-template-columns: minmax(0, 1fr);
+@media (max-width: 1250px) {
+    .o_lqa_mon__route {
+        grid-template-columns: 160px minmax(20px, 1fr) 300px minmax(20px, 1fr) 160px;
+        gap: 12px;
     }
 
-    .o_lqa_mon__herofoot dl {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .o_lqa_mon__activecard,
-    .o_lqa_mon__active {
-        flex: 0 0 auto;
-        min-height: 0;
+    .o_lqa_mon__tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -1050,9 +1130,30 @@ $mon-radius: 20px;
     .o_lqa_mon__inner {
         padding-top: 64px;
     }
+
+    .o_lqa_mon__detail {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .o_lqa_mon__detail > div {
+        border-left: 0;
+    }
+
+    .o_lqa_mon__now {
+        border-top: 1px solid $mon-border;
+    }
+
+    .o_lqa_mon__map footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .o_lqa_mon__memory {
+        flex-basis: auto;
+    }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
     .o_lqa_mon__inner {
         padding-right: 14px;
         padding-left: 14px;
@@ -1070,41 +1171,76 @@ $mon-radius: 20px;
         }
     }
 
-    .o_lqa_mon__hero,
-    .o_lqa_mon__card {
+    .o_lqa_mon__map {
         padding: 20px;
     }
 
-    // La cola arriba y los dos ritmos abajo, sin los carriles.
-    .o_lqa_mon__flow {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    // De arriba hacia abajo: de donde viene, la cola, a donde va.
+    .o_lqa_mon__route {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
     }
 
     .o_lqa_mon__lane {
         display: none;
     }
 
-    .o_lqa_mon__node {
-        grid-column: 1 / -1;
-        order: -1;
+    .o_lqa_mon__stop {
+        display: grid;
+        grid-template-columns: 38px minmax(0, 1fr);
+        column-gap: 12px;
+
+        > i {
+            grid-row: 1 / span 3;
+            margin-bottom: 0;
+        }
+
+        strong,
+        span {
+            grid-column: 2;
+        }
     }
 
-    .o_lqa_mon__herofoot dl {
-        grid-template-columns: minmax(0, 1fr);
+    .o_lqa_mon__link {
+        grid-template-columns: 8px minmax(0, 1fr);
+        height: auto;
+        padding: 16px 0 16px 15px;
+
+        i {
+            grid-column: 1;
+        }
     }
 
-    .o_lqa_mon__run {
+    .o_lqa_mon__tabs {
+        gap: 10px;
+
+        button {
+            padding: 14px;
+        }
+
+        p {
+            display: none;
+        }
+
+        strong {
+            font-size: 24px;
+        }
+
+        small {
+            margin-bottom: 12px;
+        }
+    }
+
+    .o_lqa_mon__detail > div {
+        padding: 20px;
+    }
+
+    .o_lqa_mon .o_lqa_mon__steps li {
         flex-direction: column;
-        align-items: flex-start;
-        gap: 20px;
     }
 
-    .o_lqa_mon__runbody {
-        width: 100%;
-    }
-
-    .o_lqa_mon__failures li {
-        grid-template-columns: minmax(0, 1fr);
+    .o_lqa_mon .o_lqa_mon__steps li > span {
+        max-width: 100%;
     }
 }
 

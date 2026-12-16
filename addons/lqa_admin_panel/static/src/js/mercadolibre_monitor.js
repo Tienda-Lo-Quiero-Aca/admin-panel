@@ -9,27 +9,81 @@ const POLL_MS = 15000;
 const TIME_ZONE = "America/Argentina/Buenos_Aires";
 const EMPTY = "—";
 
-const KINDS = [
-    ["details", "Detalle de publicaciones"],
-    ["visits", "Visitas"],
-    ["orders", "Órdenes"],
-    ["scan", "Recorrido del catálogo"],
-    ["other", "Otros"],
-];
+// Con esto la cola anda, pero lo que muestra el catalogo ya es viejo.
+const BEHIND_WAIT_MINUTES = 6 * 60;
+const BEHIND_CATCH_UP_MINUTES = 24 * 60;
+const JOBS_LISTED = 5;
 
 // Los unicos avisos que Catalog Sync encola hoy; otro se muestra tal cual.
 const TOPICS = {
-    items: "Cambio en una publicación",
+    items: "Cambio en la publicación",
     items_prices: "Cambio de precio",
     public_offers: "Cambio en una oferta",
 };
 
-const RUN_STATUS = {
-    scanning: { label: "Recorriendo el catálogo", tone: "is-busy", icon: "fa-search" },
-    syncing: { label: "Sincronizando", tone: "is-busy", icon: "fa-refresh" },
-    finished: { label: "Terminada", tone: "is-ok", icon: "fa-check" },
-    scan_failed: { label: "Falló el recorrido", tone: "is-danger", icon: "fa-exclamation-triangle" },
-};
+// Que hace cada proceso, tal como esta escrito en Catalog Sync. Si cambian alla
+// los horarios o el tamaño de las tandas, hay que actualizarlo aca: la API
+// informa cantidades, no configuracion.
+const PROCESSES = [
+    {
+        key: "webhooks",
+        name: "Notificaciones",
+        icon: "fa-bell-o",
+        summary: "Mantienen al día precio, stock y estado.",
+        unit: ["notificación en espera", "notificaciones en espera"],
+    },
+    {
+        key: "catalog",
+        name: "Catálogo",
+        icon: "fa-th-large",
+        summary: "Relee todas las publicaciones, por si se perdió algún cambio.",
+        unit: ["tanda en espera", "tandas en espera"],
+        kinds: ["scan", "details"],
+    },
+    {
+        key: "visits",
+        name: "Visitas",
+        icon: "fa-eye",
+        summary: "Mide cuántas visitas tiene cada publicación.",
+        unit: ["tanda en espera", "tandas en espera"],
+        kinds: ["visits"],
+    },
+    {
+        key: "orders",
+        name: "Órdenes",
+        icon: "fa-shopping-bag",
+        summary: "Trae las ventas de las publicaciones que cambiaron.",
+        unit: ["publicación en espera", "publicaciones en espera"],
+        kinds: ["orders"],
+    },
+];
+
+// El motivo llega en el idioma de quien fallo. Lo que no esta se muestra tal cual.
+const FAILURE_REASONS = [
+    [
+        /visits bulk looks unreliable/i,
+        "Mercado Libre devolvió casi todo en cero",
+        "La tanda se descartó para no pisar visitas buenas. Esas publicaciones vuelven a entrar en la próxima pasada.",
+    ],
+    [
+        /visits bulk returned nothing/i,
+        "Mercado Libre no devolvió ninguna visita",
+        "Esas publicaciones vuelven a entrar en la próxima pasada.",
+    ],
+    [
+        /returned 0 products|devolvio vacio/i,
+        "Mercado Libre no devolvió las publicaciones",
+        "Respondió sin datos en todos los intentos.",
+    ],
+    [
+        /stalled/i,
+        "Quedó a medio hacer",
+        "El servicio se cortó o se trabó mientras lo procesaba.",
+    ],
+    [/\b429\b|rate.?limit/i, "Mercado Libre pidió bajar el ritmo", "Se hicieron demasiadas consultas seguidas."],
+    [/timeout|timed out|ECONN|socket hang up/i, "Se cortó la conexión", "Una de las partes tardó demasiado en responder."],
+    [/status code 5\d\d/i, "Falló el servicio que consulta a Mercado Libre", "Respondió con un error interno."],
+];
 
 const numberFormat = new Intl.NumberFormat("es-AR");
 const hourFormat = new Intl.DateTimeFormat("es-AR", {
@@ -65,8 +119,9 @@ export class LqaMercadolibreMonitor extends Component {
             receivedAt: 0,
             attemptAt: 0,
             now: Date.now(),
+            selected: PROCESSES[0].key,
             // Lo que se ve mientras los contadores van hacia el valor nuevo.
-            shown: { waiting: 0, percent: 0 },
+            shown: { webhooks: 0, backfill: 0 },
         });
         this.destroyed = false;
 
@@ -140,13 +195,20 @@ export class LqaMercadolibreMonitor extends Component {
         }
     }
 
+    select(key) {
+        this.state.selected = key;
+    }
+
     openSettings() {
         this.action.doAction("lqa_admin_panel.action_lqa_settings");
     }
 
     // Los dos numeros grandes corren hasta el valor nuevo en vez de saltar.
     animateNumbers() {
-        const target = { waiting: this.webhooks.waiting || 0, percent: this.runPercent };
+        const target = {
+            webhooks: this.webhooks.waiting || 0,
+            backfill: this.backfill.waiting || 0,
+        };
         const from = { ...this.state.shown };
         cancelAnimationFrame(this.frame);
         if (reducedMotion() || document.visibilityState !== "visible") {
@@ -259,8 +321,8 @@ export class LqaMercadolibreMonitor extends Component {
         if (memory >= 90) {
             return {
                 tone: "is-danger",
-                title: "Redis se está quedando sin memoria",
-                detail: `Está usando el ${memory}% y las dos colas viven ahí.`,
+                title: "Las colas se están quedando sin memoria",
+                detail: `Usan el ${memory}%. Si se llena, no entran más trabajos en ninguna de las dos.`,
             };
         }
         if (run?.status === "scan_failed") {
@@ -273,22 +335,32 @@ export class LqaMercadolibreMonitor extends Component {
         if (this.isStalled(webhooks) || this.isStalled(backfill)) {
             return {
                 tone: "is-warn",
-                title: "Hay trabajos en espera que no avanzan",
-                detail: "No se terminó ninguno en los últimos 5 minutos.",
+                title: "Hay una cola que no avanza",
+                detail: "Tiene trabajo en espera y no terminó nada en los últimos 5 minutos.",
             };
         }
         if (webhooks.paused) {
             return {
                 tone: "is-paused",
                 title: "Las notificaciones están en pausa",
-                detail: "Lo que llega se acumula y se aplica cuando se reanude la cola.",
+                detail: "Los cambios de precio y stock se acumulan y no llegan al catálogo hasta que se reanude la cola.",
             };
         }
         if (this.isGrowing) {
             return {
                 tone: "is-warn",
                 title: "Entran más notificaciones de las que salen",
-                detail: "La cola va a seguir creciendo mientras dure este ritmo.",
+                detail: `Ya hay ${this.num(webhooks.waiting)} en espera y a este ritmo no bajan.`,
+            };
+        }
+        if (this.isBehind) {
+            const catchUp = webhooks.minutes_to_catch_up;
+            return {
+                tone: "is-warn",
+                title: "Las notificaciones vienen atrasadas",
+                detail: catchUp
+                    ? `A este ritmo se ponen al día en ${this.duration(catchUp)}. Hasta entonces, los cambios de precio y stock llegan tarde al catálogo.`
+                    : "Los cambios de precio y stock están llegando tarde al catálogo.",
             };
         }
         if (run?.status === "scanning" || run?.status === "syncing") {
@@ -306,7 +378,7 @@ export class LqaMercadolibreMonitor extends Component {
         return {
             tone: "is-ok",
             title: "Todo en orden",
-            detail: "Las notificaciones se procesan con normalidad.",
+            detail: "Las dos colas se procesan con normalidad.",
         };
     }
 
@@ -327,6 +399,17 @@ export class LqaMercadolibreMonitor extends Component {
         );
     }
 
+    get isBehind() {
+        const { paused, waiting, oldest_waiting_at, minutes_to_catch_up } = this.webhooks;
+        const oldest = Date.parse(oldest_waiting_at || "");
+        return Boolean(
+            !paused &&
+                waiting &&
+                (minutes_to_catch_up > BEHIND_CATCH_UP_MINUTES ||
+                    (this.serverNow - oldest) / 60000 > BEHIND_WAIT_MINUTES)
+        );
+    }
+
     get webhooks() {
         return this.state.status.webhooks;
     }
@@ -339,18 +422,7 @@ export class LqaMercadolibreMonitor extends Component {
         return this.backfill.run || null;
     }
 
-    queueBadge(queue) {
-        if (queue.paused) {
-            return { label: "Pausada", tone: "is-paused", icon: "fa-pause" };
-        }
-        if (!queue.waiting && !queue.active) {
-            return { label: "Sin pendientes", tone: "is-ok", icon: "fa-check" };
-        }
-        if (this.isStalled(queue)) {
-            return { label: "Sin avance", tone: "is-warn", icon: "fa-exclamation-triangle" };
-        }
-        return { label: "Procesando", tone: "is-busy", icon: "fa-refresh" };
-    }
+    // ------------------------------------------------------------ mapa
 
     // Los puntos de cada carril van mas rapido cuanto mayor es el ritmo. Sin
     // ritmo, o con la cola pausada del lado de salida, quedan quietos.
@@ -363,50 +435,305 @@ export class LqaMercadolibreMonitor extends Component {
         };
     }
 
-    get flow() {
-        const queue = this.webhooks;
-        const rateHint = (rate) => (isNumber(rate) ? "por minuto" : "sin medición todavía");
+    get map() {
+        const { webhooks, backfill } = this;
+        const perMinute = (rate) =>
+            isNumber(rate) ? `${this.num(rate)} por minuto` : "Sin medición todavía";
+        const out = (queue) =>
+            queue.paused ? "En pausa" : perMinute(queue.processed_per_minute);
         return {
-            entering: {
-                value: this.num(queue.incoming_per_minute),
-                hint: rateHint(queue.incoming_per_minute),
-                lane: this.lane(queue.incoming_per_minute, false),
-            },
-            leaving: {
-                value: this.num(queue.processed_per_minute),
-                hint: queue.paused ? "en pausa" : rateHint(queue.processed_per_minute),
-                lane: this.lane(queue.processed_per_minute, queue.paused),
-            },
+            webhooksIn: this.lane(webhooks.incoming_per_minute, false),
+            webhooksOut: this.lane(webhooks.processed_per_minute, webhooks.paused),
+            webhooksInRate: isNumber(webhooks.incoming_per_minute)
+                ? `Entran ${perMinute(webhooks.incoming_per_minute)}`
+                : "Sin medición todavía",
+            webhooksRate: out(webhooks),
+            backfillOut: this.lane(backfill.waiting || backfill.active ? backfill.processed_per_minute : 0, backfill.paused),
+            backfillRate: out(backfill),
+            linkMoves: !webhooks.paused && webhooks.processed_per_minute > 0,
         };
     }
 
-    get webhookFacts() {
+    // ------------------------------------------------------------ procesos
+
+    kindCount(kinds) {
+        const counts = this.backfill.waiting_by_kind;
+        return counts ? kinds.reduce((sum, kind) => sum + (counts[kind] || 0), 0) : null;
+    }
+
+    // Cada trabajo dice de que proceso es en su propio id.
+    processOf(job) {
+        const id = job.id || "";
+        if (/-visits-/.test(id)) {
+            return "visits";
+        }
+        if (/-orders-/.test(id)) {
+            return "orders";
+        }
+        return /-scan$|-details-/.test(id) ? "catalog" : "";
+    }
+
+    jobsOf(key, field) {
+        return key === "webhooks"
+            ? this.webhooks[field] || []
+            : (this.backfill[field] || []).filter((job) => this.processOf(job) === key);
+    }
+
+    get processes() {
+        return PROCESSES.map((process) => {
+            const isWebhooks = process.key === "webhooks";
+            const waiting = isWebhooks ? this.webhooks.waiting : this.kindCount(process.kinds);
+            return {
+                ...process,
+                waiting,
+                value: this.num(waiting),
+                unitLabel: process.unit[waiting === 1 ? 0 : 1],
+                badge: this.badge(process.key, waiting),
+                isSelected: process.key === this.state.selected,
+                segment: waiting || 0,
+            };
+        });
+    }
+
+    get sharedProcesses() {
+        return this.processes.filter((process) => process.key !== "webhooks");
+    }
+
+    badge(key, waiting) {
+        const queue = key === "webhooks" ? this.webhooks : this.backfill;
+        const working = key === "webhooks" ? queue.active : this.jobsOf(key, "active_jobs").length;
+        if (key === "catalog" && this.run?.status === "scan_failed") {
+            return { label: "Falló", tone: "is-danger", icon: "fa-exclamation-triangle" };
+        }
+        if (waiting === null) {
+            return { label: "Sin detalle", tone: "is-paused", icon: "fa-question" };
+        }
+        if (queue.paused) {
+            return { label: "En pausa", tone: "is-paused", icon: "fa-pause" };
+        }
+        if (!waiting && !working) {
+            return { label: "Sin pendientes", tone: "is-ok", icon: "fa-check" };
+        }
+        if (this.isStalled(queue)) {
+            return { label: "Sin avance", tone: "is-warn", icon: "fa-exclamation-triangle" };
+        }
+        if (key === "webhooks" && (this.isBehind || this.isGrowing)) {
+            return { label: "Atrasada", tone: "is-warn", icon: "fa-clock-o" };
+        }
+        return working
+            ? { label: "Procesando", tone: "is-busy", icon: "fa-refresh" }
+            : { label: "Espera su turno", tone: "is-paused", icon: "fa-clock-o" };
+    }
+
+    // El proceso elegido: el paso a paso, con el numero en vivo en el paso donde
+    // ocurre, y lo que esta haciendo en este momento.
+    get detail() {
+        const process = this.processes.find((item) => item.isSelected);
+        const isWebhooks = process.key === "webhooks";
+        const queue = isWebhooks ? this.webhooks : this.backfill;
+        return {
+            ...process,
+            ...this[`${process.key}Detail`](process),
+            chart: this.chart(queue),
+            chartTitle: isWebhooks ? "Notificaciones terminadas por hora" : "Trabajos terminados por hora",
+            chartNote: isWebhooks
+                ? ""
+                : "Suma catálogo, visitas y órdenes: comparten la cola y se cuentan juntos.",
+            jobs: this.jobsOf(process.key, "active_jobs")
+                .slice(0, JOBS_LISTED)
+                .map((job) => ({
+                    key: job.id,
+                    label: this.jobLabel(job, process.key),
+                    item: (job.id || "").match(/MLA\d+/)?.[0] || "",
+                    retry: job.attempt > 1 ? `intento ${job.attempt}` : "",
+                    elapsed: this.elapsed(job.started_at),
+                })),
+            failures: this.failureGroups(process.key),
+        };
+    }
+
+    count(value, one, many) {
+        return isNumber(value) ? `${this.num(value)} ${value === 1 ? one : many}` : "";
+    }
+
+    webhooksDetail(process) {
         const queue = this.webhooks;
+        const orders = this.kindCount(["orders"]);
         let catchUp = this.duration(queue.minutes_to_catch_up);
-        if (queue.minutes_to_catch_up === 0) {
-            catchUp = "Al día";
+        if (queue.paused) {
+            catchUp = "Cuando se reanude";
+        } else if (queue.minutes_to_catch_up === 0) {
+            catchUp = "Ya está al día";
         } else if (this.isGrowing) {
             catchUp = "No baja a este ritmo";
         }
-        return [
-            {
-                key: "oldest",
-                label: "La más vieja espera hace",
-                value: this.since(queue.oldest_waiting_at),
-            },
-            { key: "catchup", label: "Se pone al día en", value: catchUp },
-            { key: "failed", label: "Fallidas guardadas", value: this.num(queue.failed) },
-        ];
+        return {
+            steps: [
+                {
+                    title: "Mercado Libre avisa que algo cambió",
+                    text: "El aviso dice qué publicación fue, pero no trae los datos nuevos: hay que ir a buscarlos.",
+                    live: isNumber(queue.incoming_per_minute)
+                        ? `Entran ${this.num(queue.incoming_per_minute)} por minuto`
+                        : "",
+                },
+                {
+                    title: "El aviso espera su turno",
+                    text: "Se atienden por orden de llegada: primero el más viejo.",
+                    live: queue.waiting ? `${process.value} en espera` : "Ninguno en espera",
+                },
+                {
+                    title: "Se junta con otros y se consulta a Mercado Libre",
+                    text: "Van en grupos de hasta 100. Si una publicación está repetida en el grupo, se consulta una sola vez.",
+                    live: this.count(queue.active, "en curso", "en curso"),
+                },
+                {
+                    title: "Se guarda en el catálogo",
+                    text: "Quedan al día precio, stock, estado y detalle de la publicación.",
+                    live: queue.paused
+                        ? "En pausa"
+                        : isNumber(queue.processed_per_minute)
+                          ? `Salen ${this.num(queue.processed_per_minute)} por minuto`
+                          : "",
+                },
+                {
+                    title: "Si tiene ventas, se piden sus órdenes",
+                    text: "Ese pedido pasa a la otra cola, la de cargas.",
+                    live: this.count(orders, "pedido de órdenes en espera", "pedidos de órdenes en espera"),
+                },
+            ],
+            facts: [
+                { label: "La más vieja espera hace", value: queue.waiting ? this.since(queue.oldest_waiting_at) : EMPTY },
+                { label: "Se pone al día en", value: catchUp },
+                { label: "Esperan un reintento", value: this.num(queue.delayed) },
+                { label: "Fallidas guardadas", value: this.num(queue.failed), hint: "Ya no se reintentan" },
+            ],
+        };
     }
 
-    get runBadge() {
-        return (
-            RUN_STATUS[this.run.status] || {
-                label: this.run.status || EMPTY,
-                tone: "is-paused",
-                icon: "fa-question",
-            }
-        );
+    catalogDetail() {
+        const run = this.run;
+        const details = run?.details || {};
+        // Sin plantillas anidadas: el minificador de Odoo les come los espacios.
+        const total = run?.scan?.total ? " de " + this.num(run.scan.total) : "";
+        const scanned = run ? this.num(run.scan?.items) + total + " recorridas" : "";
+        return {
+            steps: [
+                {
+                    title: "Arranca sola los domingos a las 02:00",
+                    text: "También se puede lanzar a mano desde Catalog Sync.",
+                    live: run ? `La última empezó ${this.time(run.started_at)}` : "",
+                },
+                {
+                    title: "Recorre la lista completa de publicaciones",
+                    text: "Le pide a Mercado Libre los códigos (MLA) de todo lo que hay publicado.",
+                    live: scanned,
+                },
+                {
+                    title: "Las divide en tandas de 20",
+                    text: "Cada tanda entra a la cola de cargas y espera su turno.",
+                    live: run ? this.count(details.chunks_total, "tanda", "tandas") : "",
+                },
+                {
+                    title: "Pide los datos de cada tanda y los guarda",
+                    text: "Precio, stock, estado, fotos y descripción, tal como están hoy en Mercado Libre.",
+                    live: run ? `${this.num(details.chunks_done)} hechas` : "",
+                },
+            ],
+            progress: run
+                ? {
+                      percent: this.runPercent,
+                      label: run.status === "scanning" ? "Avance estimado" : "Avance de la última corrida",
+                  }
+                : null,
+            note: run
+                ? ""
+                : this.backfill.waiting_by_kind
+                  ? "Todavía no hay ninguna corrida registrada. El avance aparece acá cuando arranque la próxima."
+                  : "Con más de 200.000 trabajos en espera, Catalog Sync no informa el avance ni el detalle por proceso.",
+            facts: run
+                ? [
+                      { label: "Tandas pendientes", value: this.num(details.chunks_pending) },
+                      { label: "Tandas fallidas", value: this.num(details.chunks_failed), tone: details.chunks_failed > 0 ? "is-danger" : "" },
+                      { label: "Termina (estimado)", value: this.time(run.estimated_finish_at), hint: this.finishHint },
+                  ]
+                : [],
+        };
+    }
+
+    visitsDetail(process) {
+        return {
+            steps: [
+                {
+                    title: "Todos los días a las 03:00 elige qué medir",
+                    text: "Las publicaciones nuevas, todos los días. Las que ya tienen visitas, cada 4 días. El resto, cada 14.",
+                },
+                {
+                    title: "Las divide en tandas de hasta 100",
+                    text: "Entran a la cola de cargas con las más importantes primero.",
+                    live: this.count(process.waiting, process.unit[0], process.unit[1]),
+                },
+                {
+                    title: "Le pregunta a Mercado Libre, de a una publicación",
+                    text: "Es el proceso más lento: Mercado Libre limita estas consultas y contesta solo una parte.",
+                },
+                {
+                    title: "Revisa que la respuesta sea creíble",
+                    text: "Si casi todo vuelve en cero, descarta la tanda y reintenta, para no pisar datos buenos.",
+                },
+                {
+                    title: "Guarda la visita nueva y el historial",
+                    text: "Lo que Mercado Libre no contestó vuelve a entrar en la próxima pasada.",
+                },
+            ],
+            facts: this.sharedFacts,
+        };
+    }
+
+    ordersDetail(process) {
+        return {
+            steps: [
+                {
+                    title: "Una notificación trae una publicación con ventas",
+                    text: "Es la única forma automática de que entren órdenes a esta cola.",
+                    live: this.webhooks.paused ? "Las notificaciones están en pausa" : "",
+                },
+                {
+                    title: "Se anota un pedido por publicación",
+                    text: "Espera su turno en la cola de cargas, junto con catálogo y visitas.",
+                    live: this.count(process.waiting, process.unit[0], process.unit[1]),
+                },
+                {
+                    title: "Pide a Mercado Libre sus órdenes pagas",
+                    text: "Las trae de a 50 hasta completar todas las de esa publicación.",
+                },
+                {
+                    title: "Guarda cada orden con sus productos",
+                    text: "Si la orden ya estaba, la actualiza.",
+                },
+            ],
+            note: this.webhooks.paused
+                ? "Mientras las notificaciones sigan en pausa, no entran órdenes nuevas."
+                : this.isBehind || this.isGrowing
+                  ? "Las notificaciones vienen atrasadas, así que las órdenes también llegan tarde."
+                  : "",
+            facts: this.sharedFacts,
+        };
+    }
+
+    // Visitas y ordenes no tienen medicion propia: la API mide la cola entera.
+    get sharedFacts() {
+        const queue = this.backfill;
+        const rate = queue.processed_per_minute;
+        const canEstimate = !queue.paused && rate && this.run?.status !== "scanning";
+        return [
+            { label: "Toda la cola de cargas", value: this.num(queue.waiting), hint: "Catálogo, visitas y órdenes" },
+            {
+                label: "Se vacía en",
+                value: queue.waiting ? (canEstimate ? this.duration(queue.waiting / rate) : EMPTY) : "Está vacía",
+                hint: queue.waiting && canEstimate ? "Aproximado, al ritmo actual" : "",
+            },
+            { label: "Esperan un reintento", value: this.num(queue.delayed), hint: "De toda la cola" },
+        ];
     }
 
     get runPercent() {
@@ -414,55 +741,18 @@ export class LqaMercadolibreMonitor extends Component {
         return isNumber(percent) ? Math.min(100, Math.max(0, percent)) : 0;
     }
 
-    get runStats() {
+    get finishHint() {
         const run = this.run;
-        const details = run.details || {};
-        let finishHint = "";
-        if (!run.estimated_finish_at) {
-            if (run.status === "scanning") {
-                finishHint = "Se calcula al terminar el recorrido";
-            } else if (run.status === "syncing") {
-                finishHint = this.backfill.paused ? "La cola está pausada" : "Todavía sin ritmo medido";
-            }
+        if (run.estimated_finish_at) {
+            return "";
         }
-        return [
-            { key: "done", label: "Tandas hechas", value: this.num(details.chunks_done) },
-            { key: "pending", label: "Pendientes", value: this.num(details.chunks_pending) },
-            {
-                key: "failed",
-                label: "Fallidas",
-                value: this.num(details.chunks_failed),
-                tone: details.chunks_failed > 0 ? "is-danger" : "",
-            },
-            {
-                key: "finish",
-                label: "Termina (estimado)",
-                value: this.time(run.estimated_finish_at),
-                hint: finishHint,
-            },
-        ];
-    }
-
-    get emptyRunText() {
-        return this.backfill.waiting_by_kind
-            ? "No hay ninguna carga registrada."
-            : "Con más de 200.000 trabajos en espera, Catalog Sync no calcula el avance ni el detalle por tipo.";
-    }
-
-    get kinds() {
-        const counts = this.backfill.waiting_by_kind;
-        const total = KINDS.reduce((sum, [key]) => sum + (counts?.[key] || 0), 0);
-        return KINDS.map(([key, label]) => ({
-            key,
-            label,
-            count: counts?.[key] || 0,
-            value: this.num(counts?.[key]),
-            width: total ? ((counts?.[key] || 0) * 100) / total : 0,
-        })).filter((kind) => kind.key !== "other" || kind.count);
-    }
-
-    get hasSegments() {
-        return this.kinds.some((kind) => kind.count);
+        if (run.status === "scanning") {
+            return "Se calcula al terminar el recorrido";
+        }
+        if (run.status === "syncing") {
+            return this.backfill.paused ? "La cola está en pausa" : "Todavía sin ritmo medido";
+        }
+        return run.status === "finished" ? "Ya terminó" : "";
     }
 
     get redis() {
@@ -479,7 +769,7 @@ export class LqaMercadolibreMonitor extends Component {
             width: percent === null ? 0 : Math.min(100, percent),
             tone: percent >= 90 ? "is-danger" : percent >= 80 ? "is-warn" : "",
             detail: redis.max_bytes ? `${used} de ${gigabytes(redis.max_bytes)}` : `${used}, sin límite configurado`,
-            alert: percent >= 80 ? "Queda poca memoria" : "",
+            alert: percent >= 80 ? "Queda poca: si se llena, no entran más trabajos." : "",
         };
     }
 
@@ -508,57 +798,65 @@ export class LqaMercadolibreMonitor extends Component {
         };
     }
 
-    get emptyChartText() {
-        return "Sin trabajos terminados en las últimas 24 horas.";
-    }
-
-    // "catalog-backfill-1797273273251-details-MLA1-20" -> "Detalle de publicaciones".
-    jobLabel(job, source) {
+    // "meli-webhook-items_prices--items-MLA1-prices-179..." -> "Cambio de precio".
+    jobLabel(job, key) {
         const id = job.id || "";
-        if (source === "webhooks") {
-            const match = id.match(/^meli-webhook-([a-z_]+)-(.+)$/i);
-            return match ? TOPICS[match[1]] || `Notificación de ${match[1]}` : "Notificación";
+        if (key === "webhooks") {
+            const topic = id.match(/^meli-webhook-([a-z_]+)-/i)?.[1];
+            return topic ? TOPICS[topic] || `Aviso de ${topic}` : "Aviso";
         }
-        const kind = [
-            [/-scan$/, "Recorrido del catálogo"],
-            [/-details-/, "Detalle de publicaciones"],
-            [/-visits-/, "Visitas"],
-            [/-orders-/, "Órdenes"],
-        ].find(([pattern]) => pattern.test(id));
-        return kind ? kind[1] : job.name || "Trabajo";
+        if (key === "visits") {
+            return /-enqueue$/.test(id) ? "Eligiendo qué medir" : "Midiendo una tanda";
+        }
+        if (key === "orders") {
+            return "Trayendo órdenes";
+        }
+        return /-scan$/.test(id) ? "Recorriendo la lista" : "Actualizando una tanda";
     }
 
-    mergeJobs(field, dateField, direction) {
-        return [
-            ["webhooks", "Notificaciones"],
-            ["backfill", "Carga"],
-        ]
-            .flatMap(([source, queue]) =>
-                (this.state.status[source][field] || []).map((job, index) => ({
-                    ...job,
-                    key: `${source}-${job.id || index}`,
-                    queue,
-                    label: this.jobLabel(job, source),
-                    at: Date.parse(job[dateField] || "") || 0,
-                }))
-            )
-            .sort((a, b) => (a.at - b.at) * direction);
+    // La misma falla suele repetirse muchas veces: se muestra una vez, contada.
+    failureGroups(key) {
+        const groups = new Map();
+        for (const job of this.jobsOf(key, "recent_failures")) {
+            const reason = job.reason || "";
+            const known = FAILURE_REASONS.find(([pattern]) => pattern.test(reason));
+            const title = known ? known[1] : reason || "Sin motivo informado";
+            const group = groups.get(title);
+            if (group) {
+                group.count++;
+                group.at = Math.max(group.at, Date.parse(job.failed_at || "") || 0);
+                continue;
+            }
+            groups.set(title, {
+                key: title,
+                title,
+                text: known ? known[2] : "",
+                original: known ? reason : "",
+                id: job.id || "",
+                count: 1,
+                at: Date.parse(job.failed_at || "") || 0,
+            });
+        }
+        return [...groups.values()]
+            .sort((a, b) => b.at - a.at)
+            .map((group) => ({
+                ...group,
+                when: group.at ? this.time(new Date(group.at).toISOString()) : EMPTY,
+            }));
     }
 
-    get activeJobs() {
-        return this.mergeJobs("active_jobs", "started_at", 1);
-    }
-
-    get failures() {
-        return this.mergeJobs("recent_failures", "failed_at", -1);
-    }
-
-    get failedTotal() {
-        return (this.webhooks.failed || 0) + (this.backfill.failed || 0);
-    }
-
-    get activeTotal() {
-        return (this.webhooks.active || 0) + (this.backfill.active || 0);
+    // La API manda las 10 ultimas de cada cola, no las de cada proceso.
+    get failuresNote() {
+        const isWebhooks = this.state.selected === "webhooks";
+        const queue = isWebhooks ? this.webhooks : this.backfill;
+        const listed = (queue.recent_failures || []).length;
+        if (!listed || queue.failed <= listed) {
+            return "";
+        }
+        const shown = listed === 1 ? "solo la más reciente" : `solo las ${listed} más recientes`;
+        return `Catalog Sync informa ${shown} de las ${this.num(queue.failed)} guardadas en ${
+            isWebhooks ? "esta cola" : "la cola de cargas"
+        }.`;
     }
 }
 

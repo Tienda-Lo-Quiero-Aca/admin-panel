@@ -108,16 +108,27 @@ Las acciones se ejecutan en segundo plano, así que la pantalla no se bloquea mi
 
 Qué está procesando Catalog Sync en este momento, que es de donde salen el Catálogo y las Selecciones. Es solo de lectura y se actualiza sola cada 15 segundos mientras la pestaña está a la vista.
 
-El título resume lo más importante que está pasando: si algo no avanza, si falta memoria, si hay una cola en pausa o si está todo en orden. El borde del botón de actualizar se va llenando hasta la próxima consulta.
+El título resume lo más importante que está pasando: si algo no avanza, si falta memoria, si hay una cola en pausa, si las notificaciones vienen atrasadas o si está todo en orden. El borde del botón de actualizar se va llenando hasta la próxima consulta.
 
-| Bloque | Qué muestra |
+**El mapa** muestra las dos colas que existen. Cada una atiende por orden de llegada:
+
+| Cola | Qué la alimenta | Qué procesa |
+|---|---|---|
+| **Notificaciones** | Mercado Libre avisa cada vez que cambia una publicación, un precio o una oferta. | Vuelve a pedir la publicación y guarda precio, stock, estado y detalle. Si tiene ventas, pide sus órdenes en la otra cola. |
+| **Cargas** | Las pasadas programadas (visitas, todos los días a las 03:00; catálogo, domingos a las 02:00) y los pedidos de órdenes. | Catálogo, visitas y órdenes. Comparten la cola: si una tiene mucho, las otras esperan. |
+
+**Los cuatro procesos** (Notificaciones, Catálogo, Visitas y Órdenes) se eligen tocando su tarjeta. Debajo aparece el paso a paso con los números en vivo, lo que está en curso, lo terminado por hora y las últimas fallas. Las fallas repetidas se agrupan y se explican; el mensaje original está en **Ver detalle técnico**.
+
+| Estado | Qué quiere decir |
 |---|---|
-| **Notificaciones de Mercado Libre** | Cuántas esperan, cuántas entran y se procesan por minuto, hace cuánto espera la más vieja y en cuánto se pone al día. |
-| **Carga del catálogo** | El avance de la última corrida, las tandas hechas, pendientes y fallidas, la hora estimada de fin y la cola por tipo de trabajo. |
-| **Memoria de Redis** | Cuánta memoria usan las colas. Avisa desde el 80%. |
-| **Trabajando ahora** y **Últimos errores** | Hasta 10 trabajos de cada cola. |
+| **Procesando** | Hay trabajos de ese proceso en curso. |
+| **Espera su turno** | Tiene trabajo, pero la cola está atendiendo otro proceso. |
+| **Atrasada** | La notificación más vieja espera hace más de 6 horas, la cola tarda más de un día en ponerse al día, o entra más de lo que sale. |
+| **En pausa** | La cola se frenó a propósito: lo que entra se acumula. |
+| **Sin avance** | Hay trabajo en espera y no se terminó nada en los últimos 5 minutos. |
+| **Sin detalle** | Hay más de 200.000 trabajos en espera y Catalog Sync no los separa por proceso. |
 
-Un "—" significa que el dato todavía no se puede calcular, no que sea cero. **Pausada** quiere decir que la cola se frenó a propósito: lo que entra se acumula. Las horas son de Argentina.
+Una **tanda** es un grupo de publicaciones que se procesan juntas: 20 en catálogo y hasta 100 en visitas. Un "—" significa que el dato todavía no se puede calcular, no que sea cero. El mapa avisa cuando la memoria de las colas (Redis) pasa el 80%. Las horas son de Argentina.
 
 ---
 
