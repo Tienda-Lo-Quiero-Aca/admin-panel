@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.UpdaterAudit">
+        <div class="o_lqa_upd">
+            <div class="o_lqa_upd__inner">
+                <header class="o_lqa_upd__header">
+                    <span class="o_lqa_upd__mark"><i class="fa fa-list-alt"/></span>
+                    <div>
+                        <h1>Auditoría</h1>
+                        <p>Qué hizo el Actualizador cada vez que cambió una publicación clásica.</p>
+                    </div>
+                    <div t-if="state.configured" class="o_lqa_upd__actions">
+                        <a t-if="state.datadogUrl" class="o_lqa_upd__ghost" target="_blank" rel="noopener noreferrer" t-att-href="state.datadogUrl">
+                            Ver en Datadog <i class="fa fa-external-link"/>
+                        </a>
+                        <button type="button" class="o_lqa_upd__soft" t-att-disabled="state.loading" t-on-click="() => this.load()">
+                            <i t-att-class="state.loading ? 'fa fa-refresh fa-spin' : 'fa fa-refresh'"/> Actualizar
+                        </button>
+                    </div>
+                </header>
+
+                <section t-if="!state.configured" class="o_lqa_upd__setup">
+                    <span class="o_lqa_upd__mark"><i class="fa fa-plug"/></span>
+                    <h2>Falta conectar Datadog</h2>
+                    <t t-if="state.canConfigure">
+                        <p>Esta pantalla lee los logs del Actualizador, que están en Datadog. Hacen falta dos claves:</p>
+                        <ol>
+                            <li>En Datadog, en <strong>Organization Settings</strong>, creá una <strong>API Key</strong> y una <strong>Application Key</strong>. A la segunda alcanza con darle permiso para leer logs (<strong>logs_read_data</strong>).</li>
+                            <li>Abrí Ajustes, buscá <strong>Datadog</strong> y pegá las dos.</li>
+                            <li>Guardá y volvé acá.</li>
+                        </ol>
+                        <button type="button" class="o_lqa_upd__primary" t-on-click="openSettings">Abrir Ajustes</button>
+                    </t>
+                    <p t-else="">Pedile a un administrador que cargue las claves de Datadog en Ajustes.</p>
+                </section>
+
+                <t t-else="">
+                    <div class="o_lqa_upd__filters">
+                        <div class="o_lqa_upd__segments" role="group" aria-label="Período">
+                            <button
+                                t-foreach="ranges"
+                                t-as="range"
+                                t-key="range.code"
+                                type="button"
+                                t-att-class="{ 'is-active': state.range === range.code }"
+                                t-att-aria-pressed="state.range === range.code ? 'true' : 'false'"
+                                t-on-click="() => this.setRange(range.code)"
+                                t-esc="range.label"
+                            />
+                        </div>
+                        <form class="o_lqa_upd__search" t-on-submit.prevent="submitSearch">
+                            <button type="submit" aria-label="Buscar" title="Buscar"><i class="fa fa-search"/></button>
+                            <input type="text" placeholder="Buscar por SKU o MLA" aria-label="Buscar por SKU o MLA" t-model="state.text"/>
+                            <button t-if="state.search" type="button" aria-label="Limpiar la búsqueda" title="Limpiar" t-on-click="clearSearch"><i class="fa fa-times"/></button>
+                        </form>
+                    </div>
+
+                    <section class="o_lqa_upd__card is-summary">
+                        <div class="o_lqa_upd__tabs" role="group" aria-label="Resultado">
+                            <button
+                                t-foreach="outcomes"
+                                t-as="outcome"
+                                t-key="outcome.code"
+                                type="button"
+                                t-att-class="(outcome.tone or 'is-all') + (state.outcome === outcome.code ? ' is-active' : '')"
+                                t-att-aria-pressed="state.outcome === outcome.code ? 'true' : 'false'"
+                                t-on-click="() => this.setOutcome(outcome.code)"
+                            >
+                                <span t-esc="outcome.label"/>
+                                <strong t-esc="outcome.count"/>
+                            </button>
+                        </div>
+                        <div class="o_lqa_upd__bar" aria-hidden="true">
+                            <span t-foreach="shares" t-as="share" t-key="share.code" t-att-class="share.tone" t-att-style="share.style"/>
+                        </div>
+                        <p t-if="isSimulating" class="o_lqa_upd__notice">
+                            <i class="fa fa-flask"/>
+                            <span><strong>Está en modo simulación.</strong> Calcula cada cambio y lo registra, pero no lo envía a Mercado Libre.</span>
+                        </p>
+                    </section>
+
+                    <div t-if="state.error" class="o_lqa_upd__alert" role="alert">
+                        <i class="fa fa-exclamation-circle"/>
+                        <span t-esc="state.error"/>
+                        <button type="button" class="o_lqa_upd__ghost" t-att-disabled="state.loading" t-on-click="() => this.load()">Reintentar</button>
+                    </div>
+
+                    <div t-if="state.outcome === 'skipped' and reasons.length" class="o_lqa_upd__reasons" role="group" aria-label="Motivo">
+                        <button
+                            t-foreach="reasons"
+                            t-as="reason"
+                            t-key="reason.code"
+                            type="button"
+                            t-att-class="{ 'is-active': state.reason === reason.code }"
+                            t-att-aria-pressed="state.reason === reason.code ? 'true' : 'false'"
+                            t-on-click="() => this.setOutcome('skipped', state.reason === reason.code ? '' : reason.code)"
+                        >
+                            <t t-esc="reason.label"/> <strong t-esc="reason.count"/>
+                        </button>
+                    </div>
+
+                    <div t-if="!state.loaded and !state.error" class="o_lqa_upd__loading is-list" role="status" aria-label="Cargando los logs">
+                        <div/>
+                    </div>
+
+                    <section t-if="state.loaded and !state.error or state.rows.length" t-att-class="{ 'o_lqa_upd__card is-table': true, 'is-loading': state.loading }">
+                        <p t-if="!state.rows.length" class="o_lqa_upd__empty">No hay registros con estos filtros.</p>
+                        <table t-else="" class="o_lqa_upd__table">
+                            <thead>
+                                <tr>
+                                    <th>Publicación</th>
+                                    <th>Cambio en la premium</th>
+                                    <th class="is-number">Clásica</th>
+                                    <th>Resultado</th>
+                                    <th class="is-number">Hora</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="state.rows" t-as="row" t-key="row.id">
+                                    <td>
+                                        <strong t-esc="row.sku or 'Sin SKU'"/>
+                                        <span class="o_lqa_upd__ids">
+                                            <a t-if="row.classic_id" target="_blank" rel="noopener noreferrer" t-att-href="meliUrl(row.classic_id)" title="Ver la clásica" t-esc="row.classic_id"/>
+                                            <t t-if="row.premium_id">
+                                                <i class="fa fa-long-arrow-right"/>
+                                                <a target="_blank" rel="noopener noreferrer" t-att-href="meliUrl(row.premium_id)" title="Ver la premium" t-esc="row.premium_id"/>
+                                            </t>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div t-if="changes(row).length" class="o_lqa_upd__changes">
+                                            <span t-foreach="changes(row)" t-as="change" t-key="change.field" class="o_lqa_upd__change">
+                                                <em t-esc="change.label"/>
+                                                <span><t t-esc="change.before"/> <i class="fa fa-long-arrow-right"/> <strong t-esc="change.after"/></span>
+                                                <small t-if="change.diff" t-esc="change.diff"/>
+                                            </span>
+                                        </div>
+                                        <span t-if="detail(row)" class="o_lqa_upd__muted" t-esc="detail(row)"/>
+                                    </td>
+                                    <td class="is-number" data-label="Clásica" t-esc="row.classic_price ? money(row.classic_price) : '—'"/>
+                                    <td>
+                                        <span t-att-class="'o_lqa_upd__badge ' + badge(row).tone"><i t-att-class="badge(row).icon"/> <t t-esc="badge(row).badge"/></span>
+                                    </td>
+                                    <td class="is-number is-time"><time><t t-esc="time(row.date)"/> <small t-esc="day(row.date)"/></time></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <button t-if="state.cursor and state.rows.length" type="button" class="o_lqa_upd__soft is-more" t-att-disabled="state.loading" t-on-click="() => this.load({ more: true })">
+                            <t t-esc="state.loading ? 'Cargando…' : 'Ver más'"/>
+                        </button>
+                    </section>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

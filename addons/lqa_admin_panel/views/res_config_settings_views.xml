@@ -68,6 +68,14 @@
                             <field name="lqa_mercadolibre_promotions_datadog_base_url"/>
                             <field name="lqa_mercadolibre_promotions_datadog_service"/>
                         </setting>
+                        <setting
+                            string="Datadog"
+                            help="La Auditoria del Actualizador lee de aca los logs. Alcanza con una Application Key que solo pueda leer logs."
+                        >
+                            <field name="lqa_datadog_api_url"/>
+                            <field name="lqa_datadog_api_key" password="True" placeholder="API Key"/>
+                            <field name="lqa_datadog_app_key" password="True" placeholder="Application Key"/>
+                        </setting>
                         <setting string="Automeli">
                             <field name="lqa_automeli_api_path"/>
                         </setting>

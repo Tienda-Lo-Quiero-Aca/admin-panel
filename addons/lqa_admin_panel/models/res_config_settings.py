@@ -154,6 +154,20 @@ class ResConfigSettings(models.TransientModel):
         default="central-promos-enginee",
         config_parameter="lqa_admin_panel.mercadolibre_promotions_datadog_service",
     )
+    lqa_datadog_api_url = fields.Char(
+        string="URL API Datadog",
+        default="https://api.us5.datadoghq.com",
+        config_parameter="lqa_admin_panel.datadog_api_url",
+    )
+    lqa_datadog_api_key = fields.Char(
+        string="API Key Datadog",
+        config_parameter="lqa_admin_panel.datadog_api_key",
+    )
+    lqa_datadog_app_key = fields.Char(
+        string="Application Key Datadog",
+        help="Necesita permiso para leer logs (logs_read_data).",
+        config_parameter="lqa_admin_panel.datadog_app_key",
+    )
     lqa_automeli_api_path = fields.Char(
         string="Ruta Automeli",
         default="/automeli",

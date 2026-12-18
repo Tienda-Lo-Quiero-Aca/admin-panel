@@ -12,9 +12,9 @@ class LqaDashboardService(models.AbstractModel):
         "comercial": {
             "name": "Comercial",
             "description": (
-                "Operacion comercial: MercadoLibre, Automeli y canales Retailers."
+                "Operacion comercial: MercadoLibre, Actualizador, Automeli y canales Retailers."
             ),
-            "module_codes": ("mercadolibre", "automeli", "retailers"),
+            "module_codes": ("mercadolibre", "actualizador", "automeli", "retailers"),
             "action_xmlid": "lqa_admin_panel.action_lqa_comercial_dashboard",
             "menu_xmlid": "lqa_admin_panel.menu_lqa_comercial",
             "summary": "Ventas y canales",
@@ -168,6 +168,11 @@ class LqaDashboardService(models.AbstractModel):
             return [
                 {"label": "Seccion", "value": "Catalogo"},
                 {"label": "API", "value": "Conectada"},
+            ]
+        if code == "actualizador":
+            return [
+                {"label": "Origen", "value": "Clasicas"},
+                {"label": "Destino", "value": "Premium"},
             ]
         if code == "retailers":
             return [

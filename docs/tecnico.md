@@ -76,13 +76,14 @@ config/                    configuración de Odoo
 | `lqa.mercadolibre.pricing.service` | `mercadolibre_pricing.py` | Pricing |
 | `lqa.mercadolibre.promotions.service` | `mercadolibre_promotions_service.py` | Central de Promociones |
 | `lqa.mercadolibre.monitor.service` | `mercadolibre_monitor_service.py` | Monitor |
+| `lqa.updater.service` | `updater_service.py` | Actualizador: Variables de Pricing y Auditoría |
 | `lqa.automeli.catalog.service` | `automeli_catalog_service.py` | Automeli |
 | `lqa.retailers.service` | `retailers_service.py` | Marketplaces, catálogo de Retailers y Órdenes |
 | `lqa.retailers.publisher.service` | `retailers_publisher_service.py` | Publicador |
 | `lqa.accounting.service` | `accounting_arca.py` | Administración |
 | `lqa.user.management.service` | `user_management_service.py` | Usuarios y permisos |
 
-**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
+**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
 
 ---
 
@@ -99,6 +100,7 @@ El panel no guarda el catálogo, las órdenes ni los comprobantes: los consulta 
 | `lqa.mercadolibre.deletion.batch` · `.line` | Historial del Eliminador: lote, motivo, usuario y resultado por MLA. |
 | `lqa.mercadolibre.pricing.job` · `.import` · `.item` | Procesos de Pricing y su resultado. |
 | `lqa.mercadolibre.promotion.action.log` | Historial de acciones de la Central de Promociones. |
+| `lqa.updater.variable.change` | Quién cambió cada variable de pricing del Actualizador. El valor actual vive en Catalog Sync. |
 | `lqa.automeli.selection.folder` · `.item` | Carpetas de Automeli. |
 | `lqa.retailers.publication.run` | Historial de publicaciones lanzadas desde el panel. Las carpetas y los runs viven en Madre. |
 | `lqa.retailers.teams.notification` | Órdenes ya avisadas a Teams, para no repetirlas; se limpian a los 45 días. |
@@ -140,10 +142,20 @@ Los parámetros se guardan como `lqa_admin_panel.<clave>`. Ajustes está en **Aj
 | URL catálogo MercadoLibre | `mercadolibre_catalog_url` | — | `https://catalog-meli.loquieroaca.com/analytics/products/performance` |
 | URL eliminador | `mercadolibre_delete_url` | `LQA_MERCADOLIBRE_DELETE_URL` | `https://api.meli.loquieroaca.com/meli/products/bulk/delete` |
 | Clave interna eliminador | `mercadolibre_delete_api_key` | `LQA_MERCADOLIBRE_DELETE_API_KEY` | — |
-| Clave interna Catalog Sync | `mercadolibre_catalog_api_key` | `LQA_CATALOG_SYNC_API_KEY` | — (sin ella el Monitor no funciona y la exportación a Excel pagina de a 1.000) |
+| Clave interna Catalog Sync | `mercadolibre_catalog_api_key` | `LQA_CATALOG_SYNC_API_KEY` | — (sin ella no funcionan el Monitor ni las Variables de Pricing, y la exportación a Excel pagina de a 1.000) |
 | URL Pricing | `mercadolibre_pricing_url` | `LQA_MERCADOLIBRE_PRICING_URL` | `https://api.price.loquieroaca.com/internal/getProfit/details/bulk` |
 | API key Pricing | `mercadolibre_pricing_api_key` | `LQA_MERCADOLIBRE_PRICING_API_KEY` | — |
 | Timeout Pricing | `mercadolibre_pricing_timeout_seconds` | `LQA_MERCADOLIBRE_PRICING_TIMEOUT_SECONDS` | 300 |
+
+### Datadog
+
+Lo usa la Auditoría del Actualizador.
+
+| Ajuste | Clave | Variable | Por defecto |
+|---|---|---|---|
+| URL API Datadog | `datadog_api_url` | `LQA_DATADOG_API_URL` | `https://api.us5.datadoghq.com` |
+| API Key Datadog | `datadog_api_key` | `LQA_DATADOG_API_KEY` | — |
+| Application Key Datadog | `datadog_app_key` | `LQA_DATADOG_APP_KEY` | — (alcanza con el permiso `logs_read_data`) |
 
 ### Central de Promociones
 
@@ -223,7 +235,7 @@ Dos grupos, en la categoría *Panel Comercial*:
 | Grupo | Qué habilita |
 |---|---|
 | **Usuario comercial** | Todo el menú del panel. |
-| **Administrador del panel** | Lo anterior, más: Usuarios y permisos, acciones de la Central de Promociones, emitir notas de crédito, y ver y borrar los procesos y carpetas de todos. |
+| **Administrador del panel** | Lo anterior, más: Usuarios y permisos, acciones de la Central de Promociones, cambiar las Variables de Pricing, emitir notas de crédito, y ver y borrar los procesos y carpetas de todos. |
 
 El administrador de Odoo (`base.group_system`) hereda *Administrador del panel*, y es el único que entra a Ajustes.
 

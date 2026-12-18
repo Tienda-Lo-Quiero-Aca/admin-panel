@@ -2,7 +2,7 @@
 
 Panel de operación de **Tienda Lo Quiero Acá**, construido sobre Odoo 18.
 
-Junta en un solo lugar el trabajo comercial (MercadoLibre, Automeli y los marketplaces Retailers) y el administrativo (facturación en Xubio). No guarda el catálogo, las órdenes ni los comprobantes: los consulta en el momento a los servicios internos —Madre, Catalog Sync, products-api, Invoice API— y registra lo que hace cada usuario.
+Junta en un solo lugar el trabajo comercial (MercadoLibre, el Actualizador de premium, Automeli y los marketplaces Retailers) y el administrativo (facturación en Xubio). No guarda el catálogo, las órdenes ni los comprobantes: los consulta en el momento a los servicios internos —Madre, Catalog Sync, products-api, Invoice API— y registra lo que hace cada usuario.
 
 ## Qué hace
 

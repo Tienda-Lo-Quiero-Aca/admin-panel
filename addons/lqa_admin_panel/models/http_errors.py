@@ -29,6 +29,7 @@ SERVICE_NAMES = (
     ("fravega", "Fravega"),
     ("office.com", "Microsoft Teams"),
     ("webhook", "Microsoft Teams"),
+    ("datadoghq", "Datadog"),
 )
 
 MAX_API_MESSAGE = 240

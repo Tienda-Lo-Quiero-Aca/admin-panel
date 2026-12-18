@@ -18,7 +18,7 @@ Qué se puede hacer en cada sección del panel, con qué límites y quién puede
 
 ## Cómo se navega
 
-El panel tiene tres áreas: **Comercial** (MercadoLibre, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda.
+El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda.
 
 - **Contraer el menú.** El botón « del pie lo reduce a una columna de íconos, para ganar ancho. Se recuerda en ese navegador.
 - **Favoritos.** Cada sección tiene una estrella al lado. Las marcadas aparecen como accesos directos en el **Dashboard inicial**. Son personales: cada usuario tiene los suyos.
@@ -129,6 +129,35 @@ El título resume lo más importante que está pasando: si algo no avanza, si fa
 | **Sin detalle** | Hay más de 200.000 trabajos en espera y Catalog Sync no los separa por proceso. |
 
 Una **tanda** es un grupo de publicaciones que se procesan juntas: 20 en catálogo y hasta 100 en visitas. Un "—" significa que el dato todavía no se puede calcular, no que sea cero. El mapa avisa cuando la memoria de las colas (Redis) pasa el 80%. Las horas son de Argentina.
+
+---
+
+## Actualizador
+
+El Actualizador mantiene las publicaciones **premium** de Mercado Libre a partir de sus **clásicas**: cuando cambia una clásica, copia el stock y el estado a su premium y le calcula el precio. Es un servicio aparte (update-catalog-meli); desde el panel se configura y se revisa.
+
+### Variables de Pricing
+
+Los porcentajes que se suman al precio de la clásica para obtener el de la premium. Se suman entre sí: con 14,5 % y 6 %, una clásica de $ 100.000 da una premium de $ 120.500. Arriba se ve cómo se arma el precio de la premium, parte por parte, con el precio de clásica que escribas.
+
+- **Cambiarlas.** Se agregan, editan o quitan en la lista, escribiendo el porcentaje o con el deslizador (que llega a 50 %), y nada se aplica hasta tocar **Guardar cambios**. Antes de guardar se ve de cuánto a cuánto pasa el recargo total. Solo puede hacerlo un administrador del panel.
+- **Cuándo se aplican.** Cada premium toma el precio nuevo la próxima vez que cambie su clásica. No se recalculan todas juntas.
+- **Sin variables.** El Actualizador suma un 18 % fijo. Al guardar la primera, ese 18 % deja de usarse: no se suma a lo cargado.
+- **Clásica en promoción.** El precio de la premium no se toca.
+- **Últimos cambios.** Quién cambió cada variable, cuándo, y cómo quedó el recargo total. Solo registra lo que se cambia desde el panel.
+
+### Auditoría
+
+Qué hizo el Actualizador cada vez que cambió una clásica, según sus logs en Datadog. Se elige el período (1 hora, 24 horas o 7 días) y se puede buscar por SKU o MLA, de la clásica o de la premium.
+
+| Resultado | Qué quiere decir |
+|---|---|
+| **Enviado** | El cambio se mandó a Mercado Libre. |
+| **Simulado** | Se calculó el cambio pero no se mandó: el Actualizador está en modo simulación. |
+| **Sin cambios** | No había nada para hacer, o no se podía. Al lado está el motivo, y se puede filtrar por él. |
+| **Error** | Falló un intento. Cada aviso se reintenta hasta 5 veces, así que una misma publicación puede aparecer más de una vez. |
+
+La pantalla no se refresca sola, porque Datadog limita las consultas por hora: usá **Actualizar**. **Ver en Datadog** abre la misma búsqueda allá.
 
 ---
 
@@ -289,10 +318,11 @@ Las direcciones de los servicios internos, sus claves y los tiempos de espera. S
 
 | | Usuario comercial | Administrador del panel |
 |---|---|---|
-| Usar MercadoLibre, Automeli, Retailers y Administración | ✓ | ✓ |
+| Usar MercadoLibre, Actualizador, Automeli, Retailers y Administración | ✓ | ✓ |
 | Ver procesos (Pricing, Selecciones, lotes de facturación) | Los propios | Los de todos |
 | Eliminar carpetas de Selecciones | Las propias | Todas |
 | Ejecutar acciones de la Central de Promociones | — | ✓ |
+| Cambiar las Variables de Pricing del Actualizador | — | ✓ |
 | Emitir notas de crédito | — | ✓ |
 | Usuarios y permisos | — | ✓ |
 

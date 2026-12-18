@@ -8,6 +8,36 @@
         <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_dashboard</field>
     </record>
 
+    <record id="panel_module_updater" model="lqa.panel.module">
+        <field name="name">Actualizador</field>
+        <field name="code">actualizador</field>
+        <field name="description">Copia precio, stock y estado de cada publicacion clasica de MercadoLibre a su premium.</field>
+        <field name="sequence">15</field>
+        <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_updater_variables</field>
+    </record>
+
+    <record id="panel_section_updater_variables" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_updater"/>
+        <field name="name">Variables de Pricing</field>
+        <field name="code">variables</field>
+        <field name="description">Porcentajes que se suman al precio de la clasica para calcular el de la premium.</field>
+        <field name="badge">Nuevo</field>
+        <field name="status">available</field>
+        <field name="sequence">10</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_variables</field>
+    </record>
+
+    <record id="panel_section_updater_audit" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_updater"/>
+        <field name="name">Auditoria</field>
+        <field name="code">audit</field>
+        <field name="description">Que hizo el Actualizador con cada publicacion y por que, segun sus logs en Datadog.</field>
+        <field name="badge">Nuevo</field>
+        <field name="status">available</field>
+        <field name="sequence">20</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_audit</field>
+    </record>
+
     <record id="panel_module_automeli" model="lqa.panel.module">
         <field name="name">Automeli</field>
         <field name="code">automeli</field>

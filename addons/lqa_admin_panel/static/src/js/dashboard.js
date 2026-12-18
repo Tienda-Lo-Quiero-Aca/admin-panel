@@ -169,6 +169,9 @@ export class LqaAdminDashboard extends Component {
         if (module.code === "mercadolibre") {
             return "fa fa-shopping-bag";
         }
+        if (module.code === "actualizador") {
+            return "fa fa-refresh";
+        }
         if (module.code === "automeli") {
             return "fa fa-cubes";
         }

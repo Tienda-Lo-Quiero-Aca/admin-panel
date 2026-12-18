@@ -77,6 +77,8 @@
                                     <i
                                         t-att-class="section.name === 'MercadoLibre'
                                             ? 'fa fa-shopping-bag'
+                                            : section.name === 'Actualizador'
+                                                ? 'fa fa-refresh'
                                             : section.name === 'Automeli'
                                                 ? 'fa fa-cubes'
                                                 : section.name === 'Retailers'
@@ -292,6 +294,7 @@
                                 t-att-class="lqaItemClass(child, 'o_lqa_sidebar__menu-link')"
                                         t-on-click="() => this.lqaSelectMenu(child)"
                                     >
+                                        <i t-if="lqaLeafIcon(child)" t-att-class="lqaLeafIcon(child)"/>
                                         <span t-esc="child.name"/>
                                     </button>
                                     <button

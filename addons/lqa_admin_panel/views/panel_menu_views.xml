@@ -159,6 +159,16 @@
         <field name="tag">lqa_admin_panel.user_management</field>
     </record>
 
+    <record id="action_lqa_updater_variables" model="ir.actions.client">
+        <field name="name">Variables de Pricing</field>
+        <field name="tag">lqa_admin_panel.updater_variables</field>
+    </record>
+
+    <record id="action_lqa_updater_audit" model="ir.actions.client">
+        <field name="name">Auditoria</field>
+        <field name="tag">lqa_admin_panel.updater_audit</field>
+    </record>
+
     <menuitem
         id="menu_lqa_root"
         name="Panel Interno"
@@ -255,6 +265,33 @@
         parent="menu_lqa_mercadolibre"
         action="action_lqa_mercadolibre_monitor"
         sequence="50"
+        groups="lqa_admin_panel.group_lqa_commercial_user"
+    />
+
+    <menuitem
+        id="menu_lqa_updater"
+        name="Actualizador"
+        parent="menu_lqa_comercial"
+        action="action_lqa_updater_variables"
+        sequence="15"
+        groups="lqa_admin_panel.group_lqa_commercial_user"
+    />
+
+    <menuitem
+        id="menu_lqa_updater_variables"
+        name="Variables de Pricing"
+        parent="menu_lqa_updater"
+        action="action_lqa_updater_variables"
+        sequence="10"
+        groups="lqa_admin_panel.group_lqa_commercial_user"
+    />
+
+    <menuitem
+        id="menu_lqa_updater_audit"
+        name="Auditoria"
+        parent="menu_lqa_updater"
+        action="action_lqa_updater_audit"
+        sequence="20"
         groups="lqa_admin_panel.group_lqa_commercial_user"
     />
 

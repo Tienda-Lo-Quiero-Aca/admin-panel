@@ -240,6 +240,16 @@ patch(NavBar.prototype, {
         return true;
     },
 
+    // Los items sin hijos no llevan icono, salvo estos.
+    lqaLeafIcon(menu) {
+        return (
+            {
+                "lqa_admin_panel.menu_lqa_updater_variables": "fa fa-cog",
+                "lqa_admin_panel.menu_lqa_updater_audit": "fa fa-list-alt",
+            }[menu?.xmlid] || ""
+        );
+    },
+
     // El sidebar no marcaba la pantalla actual: lo unico que se veia era el
     // outline por defecto del navegador sobre el ultimo boton clickeado, que
     // no es lo mismo y desaparece al hacer clic en otro lado.
@@ -394,6 +404,7 @@ patch(NavBar.prototype, {
             areaCode === "comercial" ||
             ["mercadolibre", "automeli", "retailers"].includes(moduleCode) ||
             tag.includes("mercadolibre") ||
+            tag.includes("updater") ||
             tag.includes("automeli") ||
             tag.includes("retailers") ||
             tag.includes("google_merchant")

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.UpdaterVariables">
+        <div class="o_lqa_upd">
+            <div class="o_lqa_upd__inner">
+                <header class="o_lqa_upd__header">
+                    <span class="o_lqa_upd__mark"><i class="fa fa-cog"/></span>
+                    <div>
+                        <h1>Variables de Pricing</h1>
+                        <p>Lo que se suma al precio de cada publicación clásica para calcular el de su premium.</p>
+                    </div>
+                </header>
+
+                <div t-if="state.error" class="o_lqa_upd__alert" role="alert">
+                    <i class="fa fa-exclamation-circle"/>
+                    <span t-esc="state.error"/>
+                    <button type="button" class="o_lqa_upd__ghost" t-att-disabled="state.loading" t-on-click="load">Reintentar</button>
+                </div>
+
+                <section t-if="state.data and !state.data.configured" class="o_lqa_upd__setup">
+                    <span class="o_lqa_upd__mark"><i class="fa fa-plug"/></span>
+                    <h2>Falta conectar Catalog Sync</h2>
+                    <t t-if="state.data.can_configure">
+                        <p>
+                            Las variables se guardan ahí. En Ajustes, en <strong>Catalogo MercadoLibre</strong>, cargá la
+                            <strong>INTERNAL_API_KEY</strong> de Catalog Sync. Es la misma clave que usa el Monitor.
+                        </p>
+                        <button type="button" class="o_lqa_upd__primary" t-on-click="openSettings">Abrir Ajustes</button>
+                    </t>
+                    <p t-else="">Pedile a un administrador que cargue la clave interna de Catalog Sync en Ajustes.</p>
+                </section>
+
+                <div t-if="!state.data and !state.error" class="o_lqa_upd__loading" role="status" aria-label="Cargando las variables">
+                    <div/>
+                    <div/>
+                </div>
+
+                <t t-if="state.data and state.data.configured">
+                    <section class="o_lqa_upd__hero" aria-label="Así queda el precio">
+                        <div class="o_lqa_upd__flow">
+                            <label class="o_lqa_upd__amount">
+                                <span>Si la clásica sale</span>
+                                <span class="o_lqa_upd__price">
+                                    $
+                                    <input
+                                        type="text"
+                                        inputmode="numeric"
+                                        aria-label="Precio de ejemplo de la clásica"
+                                        t-att-value="state.example"
+                                        t-on-input="onExample"
+                                    />
+                                </span>
+                            </label>
+                            <div class="o_lqa_upd__plus">
+                                <strong t-esc="'+ ' + percent(draftTotal)"/>
+                                <span>recargo</span>
+                            </div>
+                            <div class="o_lqa_upd__amount o_lqa_upd__result">
+                                <span>La premium queda en</span>
+                                <strong t-esc="premiumPrice"/>
+                            </div>
+                        </div>
+                        <div class="o_lqa_upd__bar" aria-hidden="true">
+                            <span class="is-base" style="--size: 100"/>
+                            <span t-foreach="parts" t-as="part" t-key="part.key" t-att-style="part.style"/>
+                        </div>
+                        <ul class="o_lqa_upd__legend">
+                            <li class="is-base"><span>Clásica</span> <strong t-esc="money(examplePrice)"/></li>
+                            <li t-foreach="parts" t-as="part" t-key="part.key" t-att-style="part.style">
+                                <span t-esc="part.label + ' ' + part.percent"/> <strong t-esc="'+ ' + part.amount"/>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <div class="o_lqa_upd__columns">
+                        <section class="o_lqa_upd__card">
+                            <div class="o_lqa_upd__cardhead">
+                                <h2>Variables</h2>
+                                <button t-if="canEdit" type="button" class="o_lqa_upd__soft" t-on-click="addRow">
+                                    <i class="fa fa-plus"/> Agregar variable
+                                </button>
+                            </div>
+
+                            <p t-if="!state.data.variables.length" class="o_lqa_upd__notice">
+                                <i class="fa fa-info-circle"/>
+                                <span>
+                                    No hay variables cargadas, así que el Actualizador suma un
+                                    <strong t-esc="percent(state.data.default_percentage)"/> fijo.
+                                    Al guardar la primera, ese valor deja de usarse.
+                                </span>
+                            </p>
+
+                            <ul t-if="state.rows.length" class="o_lqa_upd__vars">
+                                <li
+                                    t-foreach="state.rows"
+                                    t-as="row"
+                                    t-key="row.key"
+                                    t-att-style="rowStyle(row)"
+                                    t-att-class="{ 'is-removed': row.removed, 'is-changed': row.isNew or isChanged(row) }"
+                                >
+                                    <span class="o_lqa_upd__dot"/>
+                                    <input
+                                        t-if="row.isNew"
+                                        type="text"
+                                        class="o_lqa_upd__input"
+                                        maxlength="50"
+                                        placeholder="Nombre, por ejemplo Comisión"
+                                        aria-label="Nombre de la variable"
+                                        t-model="row.label"
+                                    />
+                                    <span t-else="" class="o_lqa_upd__varname" t-esc="title(row.code)"/>
+                                    <label class="o_lqa_upd__percent">
+                                        <input
+                                            type="text"
+                                            inputmode="decimal"
+                                            maxlength="8"
+                                            placeholder="0"
+                                            t-att-aria-label="'Porcentaje de ' + (row.isNew ? 'la variable nueva' : title(row.code))"
+                                            t-att-disabled="!canEdit or row.removed or state.saving"
+                                            t-model="row.value"
+                                        />
+                                        <span>%</span>
+                                    </label>
+                                    <button
+                                        t-if="canEdit"
+                                        type="button"
+                                        class="o_lqa_upd__icon"
+                                        t-att-disabled="state.saving"
+                                        t-att-title="row.removed ? 'Deshacer' : 'Quitar'"
+                                        t-att-aria-label="(row.removed ? 'Deshacer: quitar ' : 'Quitar ') + (title(rowCode(row)) or 'la variable nueva')"
+                                        t-on-click="() => this.removeRow(row)"
+                                    >
+                                        <i t-att-class="row.removed ? 'fa fa-undo' : 'fa fa-trash-o'"/>
+                                    </button>
+                                    <input
+                                        t-if="canEdit"
+                                        type="range"
+                                        class="o_lqa_upd__slider"
+                                        min="0"
+                                        step="0.5"
+                                        t-att-max="sliderMax"
+                                        t-att-aria-label="'Ajustar ' + (row.isNew ? 'la variable nueva' : title(row.code))"
+                                        t-att-disabled="row.removed or state.saving"
+                                        t-att-value="sliderValue(row)"
+                                        t-on-input="(ev) => this.onSlide(row, ev)"
+                                    />
+                                    <small t-if="rowError(row)" class="o_lqa_upd__fielderror" t-esc="rowError(row)"/>
+                                </li>
+                            </ul>
+
+                            <p class="o_lqa_upd__foot">
+                                <t t-if="!canEdit">Solo un administrador del panel puede cambiarlas. </t>
+                                Los porcentajes se suman entre sí. Si la clásica está en promoción, el precio de la premium no se toca.
+                            </p>
+                        </section>
+
+                        <section class="o_lqa_upd__card">
+                            <h2>Últimos cambios</h2>
+                            <p t-if="!state.data.history.length" class="o_lqa_upd__foot">
+                                Todavía nadie cambió las variables desde el panel.
+                            </p>
+                            <ul t-else="" class="o_lqa_upd__history">
+                                <li t-foreach="state.data.history" t-as="change" t-key="change.id">
+                                    <span class="o_lqa_upd__avatar" aria-hidden="true" t-esc="initials(change.user)"/>
+                                    <div>
+                                        <p><strong t-esc="change.user or 'Alguien'"/> <t t-esc="changeText(change)"/></p>
+                                        <span class="o_lqa_upd__muted">
+                                            <time t-esc="dateTime(change.date)"/> · recargo <t t-esc="changeTotal(change)"/>
+                                        </span>
+                                    </div>
+                                </li>
+                            </ul>
+                        </section>
+                    </div>
+
+                    <div t-if="isDirty" class="o_lqa_upd__savebar">
+                        <div>
+                            <strong t-esc="saveHint"/>
+                            <span>Cada premium toma el precio nuevo la próxima vez que cambie su clásica.</span>
+                        </div>
+                        <button type="button" class="o_lqa_upd__ghost" t-att-disabled="state.saving" t-on-click="resetRows">Descartar</button>
+                        <button type="button" class="o_lqa_upd__primary" t-att-disabled="!canSave" t-on-click="save">
+                            <t t-esc="state.saving ? 'Guardando…' : 'Guardar cambios'"/>
+                        </button>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

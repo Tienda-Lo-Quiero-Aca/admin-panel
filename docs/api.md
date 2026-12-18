@@ -53,12 +53,13 @@ El sitio solo sirve los archivos de su lista: `README.md` y cinco páginas de `d
 | [Madre](#madre) | `https://api.madre.loquieroaca.com` | Varía por sección | Publicador, Órdenes, Retailers, Automeli, Promociones, Administración |
 | [Products API](#products-api) | `https://api.products.loquieroaca.com` | `x-api-key` | Publicar, Reintentar fallidas |
 | [Invoice API](#invoice-api) | `https://invoice.loquieroaca.com` | `x-internal-api-key` | Administración |
-| [Catalog Sync API](#catalog-sync-api) | `https://catalog-meli.loquieroaca.com` | Ninguna · `x-internal-api-key` en Monitor y exportación | Catálogo, Selecciones y Monitor de MercadoLibre |
+| [Catalog Sync API](#catalog-sync-api) | `https://catalog-meli.loquieroaca.com` | Ninguna · `x-internal-api-key` en Monitor, exportación y Variables de Pricing | Catálogo, Selecciones y Monitor de MercadoLibre, Actualizador |
 | [Pricing API](#pricing-api) | `https://api.price.loquieroaca.com` | `x-api-key` | Pricing |
 | [Eliminador](#eliminador) | `https://api.meli.loquieroaca.com` | `x-internal-api-key` | Eliminador |
 | [Central de Promociones](#central-de-promociones) | `http://cpe.loquieroaca.com` | `x-api-key` | Central de Promociones |
 | [Orders](#orders-y-marketplace) | `https://order.api.loquieroaca.com/orders` | `Bearer` (opcional) | Avisos de Teams |
 | [Marketplace API](#orders-y-marketplace) | `https://api.marketplace.loquieroaca.com` | Ninguna | Avisos de Teams |
+| [Datadog](#datadog) | `https://api.us5.datadoghq.com` | `DD-API-KEY` y `DD-APPLICATION-KEY` | Auditoría del Actualizador |
 | [Microsoft Teams](#microsoft-teams) | El webhook configurado | La URL del webhook | Avisos de Teams |
 
 Todas las direcciones y claves se cambian en Ajustes o por variable de entorno: ver [Configuración](tecnico.md#configuración).
@@ -139,6 +140,7 @@ Toda la facturación pasa por Invoice API, que es la que habla con Xubio. Creden
 - **Exportar a Excel** pide páginas de 1.000, en ciclos de 45 segundos.
 - **Importar MLAs** consulta los MLAs de a 5 por lote, 4 en paralelo, con un tope de 90 segundos por lote.
 - **Monitor** usa `GET /internal/live-status`, con `x-internal-api-key` y 10 segundos de timeout. La dirección sale de la misma *URL catálogo MercadoLibre*. La pide el servidor del panel: la clave no llega al navegador.
+- **Variables de Pricing** usa `GET /update-catalog/variables`, `PUT /update-catalog/variables/:name` (`{value, active}`) y `DELETE /update-catalog/variables/:name`, con la misma clave y 15 segundos de timeout. Se guarda de a una: si falla a mitad de camino, la pantalla avisa que se guardó solo una parte. Si la respuesta trae `cacheInvalidated: false`, el Actualizador puede seguir con los valores anteriores hasta 24 horas.
 - **Carpetas del Publicador** usa la misma clave para dos cosas. `GET /analytics/products/lookup` dice en vivo qué MLA tiene (de a 100): un MLA sin `status` cuenta como faltante, porque todavía no tiene detalle. `POST /internal/catalog-backfill/items/resync` trae los que faltan (de a 20, 90 segundos de timeout), sin pasar por la cola de notificaciones. Products API lee de la misma base, así que lo que falta acá falla al publicar con `PRODUCT_NOT_FOUND`.
 - `performance` lee una copia que se refresca cada 30 minutos: lo recién traído ya se puede publicar, pero ahí aparece después.
 
@@ -174,7 +176,14 @@ Los usan los **avisos de Teams**:
 
 ### Datadog
 
-No es una integración: el panel arma links a Datadog (Logs del Publicador, Live Tail de la Central de Promociones), que se abren con la sesión de cada usuario. No se guarda ninguna clave de Datadog.
+La Auditoría lee los logs del servicio `update-catalog-meli`. Los pide el servidor del panel: las claves no llegan al navegador.
+
+- `POST /api/v2/logs/events/search` trae las filas, de a 50, con cursor.
+- `POST /api/v2/logs/analytics/aggregate` trae los totales por resultado y motivo.
+
+Se leen dos mensajes: `Premium listing sync result` (uno por aviso) y `Classic item update job attempt failed` (uno por intento fallido). El panel entiende los campos sueltos (`classicPrice`) y los agrupados (`classic.price`).
+
+Además, el panel arma links a Datadog (Logs del Publicador, Live Tail de la Central de Promociones, Auditoría), que se abren con la sesión de cada usuario y no usan esas claves.
 
 ---
 
