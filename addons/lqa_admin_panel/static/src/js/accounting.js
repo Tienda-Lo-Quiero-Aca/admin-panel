@@ -146,7 +146,8 @@ export class LqaAccounting extends Component {
                 tlqv: "",
             },
             facturacion: {
-                activeTab: "create",
+                // El dashboard inicial abre directo la pestaña de licuadoras.
+                activeTab: this.props.action?.context?.lqa_tab || "create",
                 creationMode: "single",
                 expandedDetails: {},
                 queue: {

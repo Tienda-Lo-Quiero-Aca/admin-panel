@@ -4,6 +4,7 @@ from . import automeli_catalog_service
 from . import automeli_catalog_item
 from . import automeli_selection
 from . import dashboard_service
+from . import home_summary_service
 from . import mercadolibre_catalog_service
 from . import mercadolibre_deletion
 from . import mercadolibre_monitor_service

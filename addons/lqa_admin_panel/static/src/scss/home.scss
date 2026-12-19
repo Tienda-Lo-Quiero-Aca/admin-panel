@@ -1,0 +1,628 @@
+// Dashboard inicial. --c es el color de cada tarjeta y --size el alto de cada
+// barra; lo segundo lo pone la pantalla. Sin min()/max(): libsass los rompe.
+
+$hm-ink: #16192c;
+$hm-muted: #626a85;
+$hm-accent: #4450c9;
+$hm-accent-dark: #343fae;
+$hm-tint: #eef0fd;
+$hm-border: #e6e8f2;
+$hm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+$hm-shadow: 0 1px 2px rgba(22, 25, 44, 0.04), 0 10px 30px rgba(22, 25, 44, 0.05);
+
+@keyframes o_lqa_home_in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+@keyframes o_lqa_home_grow {
+    from {
+        transform: scaleY(0);
+    }
+}
+
+@keyframes o_lqa_home_pulse {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+.o_lqa_dashboard.is-root-dashboard {
+    padding: 44px 32px 64px;
+    background: #f6f7fc;
+}
+
+// En el inicio no hay menu lateral: la pantalla ocupa todo el ancho.
+body:has(.o_lqa_dashboard.is-root-dashboard) {
+    .o_lqa_sidebar,
+    .o_lqa_mobile_menu {
+        display: none !important;
+    }
+}
+
+body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
+    margin-left: 0 !important;
+}
+
+.o_lqa_home {
+    max-width: 1240px;
+    margin: 0 auto;
+    color: $hm-ink;
+    font-size: 14px;
+
+    h1,
+    h2,
+    p {
+        margin: 0;
+        color: inherit;
+    }
+
+    button {
+        border: 0;
+        background: none;
+        color: inherit;
+        font-family: inherit;
+        text-align: left;
+    }
+
+    button:focus-visible {
+        outline: 2px solid $hm-accent;
+        outline-offset: 2px;
+    }
+}
+
+// ------------------------------------------------------------ encabezado
+
+.o_lqa_home__header {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+
+    > div {
+        flex: 1;
+    }
+
+    p {
+        color: $hm-muted;
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    h1 {
+        font-size: 38px;
+        font-weight: 750;
+        letter-spacing: -0.035em;
+        line-height: 1.15;
+    }
+}
+
+.o_lqa_home__updated {
+    padding-bottom: 11px;
+    color: $hm-muted;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.o_lqa_home .o_lqa_home__refresh {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: none;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: $hm-shadow;
+    color: $hm-accent-dark;
+    transition: transform 0.12s ease-out;
+
+    &:active {
+        transform: scale(0.94);
+    }
+}
+
+// ------------------------------------------------------------ favoritos
+
+.o_lqa_home__favorites {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 9px 18px 9px 10px;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: $hm-shadow;
+        transition: transform 0.12s ease-out;
+
+        &:active {
+            transform: scale(0.97);
+        }
+
+        &:hover > i {
+            background: $hm-accent;
+            color: #fff;
+        }
+    }
+
+    i {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 10px;
+        background: $hm-tint;
+        color: $hm-accent-dark;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    strong,
+    small {
+        display: block;
+        line-height: 1.3;
+    }
+
+    strong {
+        font-weight: 650;
+    }
+
+    small {
+        color: $hm-muted;
+        font-size: 12px;
+    }
+}
+
+.o_lqa_home .o_lqa_home__hint {
+    margin-top: 18px;
+    color: $hm-muted;
+
+    i {
+        margin-right: 6px;
+    }
+}
+
+// ------------------------------------------------------------ areas
+
+.o_lqa_home__area {
+    margin-top: 38px;
+    animation: o_lqa_home_in 0.5s $hm-ease both;
+
+    & + & {
+        animation-delay: 0.07s;
+    }
+}
+
+.o_lqa_home__areahead {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-bottom: 14px;
+
+    h2 {
+        font-size: 22px;
+        font-weight: 720;
+        letter-spacing: -0.025em;
+    }
+
+    nav {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    nav button,
+    .o_lqa_home__open {
+        min-height: 32px;
+        padding: 0 12px;
+        border-radius: 999px;
+        color: $hm-muted;
+        font-size: 13px;
+        font-weight: 600;
+
+        &:hover {
+            background: #e9ebf7;
+            color: $hm-ink;
+        }
+    }
+
+    .o_lqa_home__open {
+        color: $hm-accent-dark;
+
+        i {
+            margin-left: 4px;
+        }
+    }
+}
+
+.o_lqa_home__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+// ------------------------------------------------------------ tarjetas
+
+.o_lqa_home__tile {
+    --c: #{$hm-accent};
+    --soft: #{$hm-muted};
+    --strong: #{$hm-ink};
+    position: relative;
+    display: flex;
+    min-height: 250px;
+    flex-direction: column;
+    padding: 20px;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: $hm-shadow;
+    transition: box-shadow 0.25s ease, transform 0.25s $hm-ease;
+
+    &:hover {
+        box-shadow: 0 2px 4px rgba(22, 25, 44, 0.04), 0 18px 44px rgba(22, 25, 44, 0.1);
+        transform: translateY(-2px);
+    }
+
+    &.is-orders {
+        --c: #14a38b;
+    }
+
+    &.is-publications {
+        --c: #8b4fe0;
+    }
+
+    &.is-invoices {
+        --c: #2b7fd6;
+    }
+
+    &.is-licuadas {
+        --c: #0f93ad;
+    }
+
+    &.is-hero,
+    &.is-wide {
+        grid-column: span 2;
+    }
+
+    &.is-hero {
+        --c: #fff;
+        --soft: rgba(255, 255, 255, 0.82);
+        --strong: #fff;
+        background: linear-gradient(140deg, #5c69e8, #3540b4 75%);
+        color: #fff;
+    }
+}
+
+.o_lqa_home .o_lqa_home__tilehead {
+    display: flex;
+    min-height: 38px;
+    align-items: center;
+    gap: 11px;
+    padding: 0;
+    font-size: 14.5px;
+    font-weight: 620;
+    line-height: 1.25;
+
+    // Toda la tarjeta abre la seccion; el grafico queda por encima.
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 24px;
+    }
+
+    &:focus-visible {
+        outline: 0;
+
+        &::after {
+            outline: 2px solid $hm-accent;
+            outline-offset: 2px;
+        }
+    }
+
+    > i {
+        margin-left: auto;
+        color: var(--soft);
+        font-size: 18px;
+    }
+}
+
+.o_lqa_home__icon {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    place-items: center;
+    border-radius: 12px;
+    color: var(--c);
+    font-size: 16px;
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--c);
+        opacity: 0.13;
+    }
+}
+
+.o_lqa_home__data {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 14px;
+
+    .is-hero &,
+    .is-wide & {
+        align-items: flex-end;
+        flex-direction: row;
+        gap: 28px;
+    }
+}
+
+.o_lqa_home__value {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+
+    strong {
+        font-size: 40px;
+        font-weight: 750;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.04em;
+        line-height: 1.1;
+
+        .is-hero & {
+            font-size: 58px;
+        }
+
+        .is-wide & {
+            font-size: 48px;
+        }
+    }
+
+    span {
+        color: var(--soft);
+        font-weight: 600;
+    }
+}
+
+.o_lqa_home__total {
+    color: var(--soft);
+    font-size: 13px;
+
+    strong {
+        font-weight: 700;
+    }
+}
+
+.o_lqa_home__figures {
+    .is-hero &,
+    .is-wide & {
+        flex: 1 1 50%;
+    }
+}
+
+.o_lqa_home__bars {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: 84px;
+    cursor: default;
+    touch-action: pan-y;
+
+    .is-hero &,
+    .is-wide & {
+        height: 132px;
+        flex: 1 1 50%;
+    }
+
+    > span {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+
+    i {
+        position: relative;
+        width: 62%;
+        max-width: 22px;
+        // Alto disponible sin la etiqueta del dia.
+        height: calc((100% - 22px) * var(--size));
+        min-height: 3px;
+        border-radius: 5px 5px 2px 2px;
+        background: var(--c);
+        opacity: 0.28;
+        transform-origin: bottom;
+        animation: o_lqa_home_grow 0.6s $hm-ease both;
+        transition: opacity 0.15s ease;
+    }
+
+    small {
+        color: var(--soft);
+        font-size: 11px;
+        line-height: 16px;
+    }
+
+    .is-active i {
+        opacity: 1;
+    }
+
+    .is-active small {
+        color: inherit;
+        font-weight: 700;
+    }
+}
+
+.o_lqa_home .o_lqa_home__note {
+    min-height: 18px;
+    margin-top: 12px;
+    color: var(--soft);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.o_lqa_home .o_lqa_home__error {
+    margin: auto 0;
+    color: var(--soft);
+    font-size: 13px;
+    line-height: 1.45;
+
+    strong {
+        display: block;
+        color: var(--strong);
+        font-size: 18px;
+    }
+}
+
+.o_lqa_home__skeleton {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-top: 18px;
+    animation: o_lqa_home_pulse 1.4s ease infinite;
+
+    span {
+        width: 46%;
+        height: 42px;
+        border-radius: 12px;
+        background: var(--c);
+        opacity: 0.13;
+
+        &:last-child {
+            width: 100%;
+            height: 84px;
+        }
+    }
+}
+
+.o_lqa_home button.o_lqa_home__settings {
+    justify-content: flex-end;
+    background: #e9ebf7;
+    box-shadow: none;
+
+    .o_lqa_home__icon {
+        margin-bottom: auto;
+    }
+
+    strong {
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+    }
+
+    > span:last-child {
+        margin-top: 4px;
+        color: $hm-muted;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+}
+
+@media (max-width: 1080px) {
+    .o_lqa_home__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575px) {
+    .o_lqa_dashboard.is-root-dashboard {
+        padding: 24px 16px 40px;
+    }
+
+    .o_lqa_home__header {
+        flex-wrap: wrap;
+        gap: 6px 14px;
+
+        h1 {
+            font-size: 32px;
+        }
+    }
+
+    .o_lqa_home__updated {
+        order: 1;
+        flex-basis: 100%;
+        padding: 0;
+    }
+
+    .o_lqa_home__favorites {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        small {
+            display: none;
+        }
+    }
+
+    .o_lqa_home__areahead nav {
+        order: 1;
+        flex-basis: 100%;
+        margin-left: -12px;
+    }
+
+    .o_lqa_home__areahead h2 {
+        flex: 1;
+    }
+
+    .o_lqa_home__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .o_lqa_home__tile {
+        min-height: 0;
+
+        &.is-hero,
+        &.is-wide {
+            grid-column: auto;
+        }
+    }
+
+    .o_lqa_home__data,
+    .is-hero .o_lqa_home__data,
+    .is-wide .o_lqa_home__data {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .o_lqa_home__bars,
+    .is-hero .o_lqa_home__bars,
+    .is-wide .o_lqa_home__bars {
+        height: 96px;
+        flex: none;
+    }
+
+    .o_lqa_home button.o_lqa_home__settings .o_lqa_home__icon {
+        margin-bottom: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_lqa_home__area,
+    .o_lqa_home__bars i,
+    .o_lqa_home__skeleton {
+        animation: none;
+    }
+
+    .o_lqa_home__tile {
+        transition: none;
+
+        &:hover {
+            transform: none;
+        }
+    }
+}

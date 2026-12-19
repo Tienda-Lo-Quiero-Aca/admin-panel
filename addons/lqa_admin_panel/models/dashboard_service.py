@@ -133,6 +133,7 @@ class LqaDashboardService(models.AbstractModel):
             "action_id": self._action_id_from_xmlid(values.get("action_xmlid")),
             "menu_id": self._menu_id_from_xmlid(values.get("menu_xmlid")),
             "summary": values.get("summary") or "",
+            "module_codes": modules.mapped("code"),
             "module_count": len(modules),
             "section_count": section_count,
         }

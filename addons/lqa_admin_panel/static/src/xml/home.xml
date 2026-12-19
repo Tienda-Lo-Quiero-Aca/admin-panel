@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.Home">
+        <div class="o_lqa_home">
+            <header class="o_lqa_home__header">
+                <div>
+                    <p t-esc="today"/>
+                    <h1 t-esc="greeting"/>
+                </div>
+                <span class="o_lqa_home__updated" role="status" t-esc="state.loading ? 'Actualizando…' : updatedAt"/>
+                <button type="button" class="o_lqa_home__refresh" t-att-disabled="state.loading" aria-label="Actualizar" title="Actualizar" t-on-click="() => this.load(true)">
+                    <i t-att-class="state.loading ? 'fa fa-refresh fa-spin' : 'fa fa-refresh'"/>
+                </button>
+            </header>
+
+            <nav t-if="props.favorites.length" class="o_lqa_home__favorites" aria-label="Accesos favoritos">
+                <button
+                    t-foreach="props.favorites"
+                    t-as="favorite"
+                    t-key="favorite.menu_id"
+                    type="button"
+                    t-att-title="favorite.full_path"
+                    t-on-click="() => props.openFavorite(favorite)"
+                >
+                    <i t-att-class="props.favoriteIcon(favorite)"/>
+                    <span>
+                        <strong t-esc="favorite.name"/>
+                        <small t-esc="favorite.path"/>
+                    </span>
+                </button>
+            </nav>
+            <p t-else="" class="o_lqa_home__hint">
+                <i class="fa fa-star-o"/>
+                Marcá una sección con la estrella del menú para tenerla acá.
+            </p>
+
+            <section t-foreach="workAreas" t-as="area" t-key="area.code" class="o_lqa_home__area">
+                <div class="o_lqa_home__areahead">
+                    <h2 t-esc="area.name"/>
+                    <nav t-att-aria-label="'Secciones de ' + area.name">
+                        <button t-foreach="shortcuts(area)" t-as="shortcut" t-key="shortcut.key" type="button" t-on-click="shortcut.open" t-esc="shortcut.name"/>
+                    </nav>
+                    <button type="button" class="o_lqa_home__open" t-on-click="() => props.openArea(area)">
+                        Ver todo
+                        <i class="fa fa-angle-right"/>
+                    </button>
+                </div>
+
+                <div class="o_lqa_home__grid">
+                    <article
+                        t-foreach="tiles(area)"
+                        t-as="tile"
+                        t-key="tile.code"
+                        t-att-class="{ 'o_lqa_home__tile': true, 'is-hero': tile.hero, 'is-wide': tile.wide }"
+                        t-attf-class="is-{{tile.code}}"
+                    >
+                        <button type="button" class="o_lqa_home__tilehead" t-on-click="() => this.openTile(tile)">
+                            <span class="o_lqa_home__icon"><i t-att-class="tile.icon"/></span>
+                            <span t-esc="tile.label"/>
+                            <i class="fa fa-angle-right"/>
+                        </button>
+
+                        <p t-if="tile.error" class="o_lqa_home__error">
+                            <strong>Sin datos</strong>
+                            <t t-esc="tile.error"/>
+                        </p>
+                        <div t-elif="!tile.ready" class="o_lqa_home__skeleton" aria-label="Cargando">
+                            <span/>
+                            <span/>
+                        </div>
+                        <t t-else="">
+                            <div class="o_lqa_home__data">
+                                <div class="o_lqa_home__figures">
+                                    <p class="o_lqa_home__value">
+                                        <strong t-esc="tile.value"/>
+                                        <span t-esc="tile.when"/>
+                                    </p>
+                                    <p class="o_lqa_home__total">
+                                        <strong t-esc="tile.total"/>
+                                        en 7 días
+                                    </p>
+                                </div>
+                                <div
+                                    class="o_lqa_home__bars"
+                                    role="img"
+                                    t-att-aria-label="tile.label + ' por día. ' + tile.description"
+                                    t-on-pointermove="(ev) => this.onBarsMove(ev, tile.code)"
+                                    t-on-pointerdown="(ev) => this.onBarsMove(ev, tile.code)"
+                                    t-on-pointerleave="onBarsLeave"
+                                >
+                                    <span t-foreach="tile.bars" t-as="bar" t-key="bar.key" t-att-class="{ 'is-active': bar.active }">
+                                        <i t-att-style="bar.size"/>
+                                        <small t-esc="bar.today ? 'hoy' : bar.day"/>
+                                    </span>
+                                </div>
+                            </div>
+                            <p class="o_lqa_home__note" t-esc="tile.note"/>
+                        </t>
+                    </article>
+
+                    <button
+                        t-if="area_last and settingsArea"
+                        type="button"
+                        class="o_lqa_home__tile o_lqa_home__settings"
+                        t-on-click="() => props.openArea(settingsArea)"
+                    >
+                        <span class="o_lqa_home__icon"><i class="fa fa-sliders"/></span>
+                        <strong t-esc="settingsArea.name"/>
+                        <span t-esc="settingsArea.description"/>
+                    </button>
+                </div>
+            </section>
+        </div>
+    </t>
+</templates>

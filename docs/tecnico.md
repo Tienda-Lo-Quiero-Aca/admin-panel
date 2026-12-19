@@ -70,7 +70,8 @@ config/                    configuración de Odoo
 
 | Servicio | Archivo | Sección |
 |---|---|---|
-| `lqa.dashboard.service` | `dashboard_service.py` | Dashboard inicial y favoritos |
+| `lqa.dashboard.service` | `dashboard_service.py` | Áreas, módulos y favoritos |
+| `lqa.home.summary.service` | `home_summary_service.py` | Resúmenes del dashboard inicial. Pide todo en paralelo y guarda la respuesta 2 minutos en memoria |
 | `lqa.mercadolibre.catalog.service` | `mercadolibre_catalog_service.py` | Catálogo, Selecciones y exportación |
 | `lqa.mercadolibre.deletion.service` | `mercadolibre_deletion.py` | Eliminador |
 | `lqa.mercadolibre.pricing.service` | `mercadolibre_pricing.py` | Pricing |
@@ -83,7 +84,7 @@ config/                    configuración de Odoo
 | `lqa.accounting.service` | `accounting_arca.py` | Administración |
 | `lqa.user.management.service` | `user_management_service.py` | Usuarios y permisos |
 
-**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `updater_alerts` (la alerta global de fallas), `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
+**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `updater_alerts` (la alerta global de fallas), `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management`, `home` (dashboard inicial) y `dashboard` (tableros de área y módulo). Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
 
 ---
 

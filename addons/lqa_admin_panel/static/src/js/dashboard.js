@@ -11,8 +11,11 @@ import {
 import { registry } from "@web/core/registry";
 import { useBus, useService } from "@web/core/utils/hooks";
 
+import { LqaHome } from "./home";
+
 export class LqaAdminDashboard extends Component {
     static template = "lqa_admin_panel.Dashboard";
+    static components = { LqaHome };
 
     setup() {
         this.action = useService("action");
@@ -106,26 +109,6 @@ export class LqaAdminDashboard extends Component {
         return Boolean(this.state.areaCode || this.state.selectedModuleCode);
     }
 
-    get availableSectionsCount() {
-        if (this.isRootDashboard) {
-            return this.state.areas.reduce(
-                (total, area) => total + (area.section_count || 0),
-                0
-            );
-        }
-        return this.state.modules.reduce(
-            (total, module) => total + (module.sections || []).length,
-            0
-        );
-    }
-
-    get activeModulesCount() {
-        if (this.isRootDashboard) {
-            return this.state.areas.length;
-        }
-        return this.state.modules.length;
-    }
-
     get dashboardTitle() {
         return this.selectedModule?.name || this.selectedArea?.name || "Panel principal";
     }
@@ -146,23 +129,6 @@ export class LqaAdminDashboard extends Component {
             return "Area / Dashboard";
         }
         return "Panel interno";
-    }
-
-    areaIcon(area) {
-        if (area.code === "comercial") {
-            return "fa fa-briefcase";
-        }
-        if (area.code === "administracion") {
-            return "fa fa-calculator";
-        }
-        if (area.code === "configuracion") {
-            return "fa fa-sliders";
-        }
-        return "fa fa-cubes";
-    }
-
-    areaCardClass(area) {
-        return `o_lqa_dashboard_area is-${area.code || "default"}`;
     }
 
     moduleIcon(module) {
@@ -199,16 +165,6 @@ export class LqaAdminDashboard extends Component {
         return badge.includes("nuevo")
             ? "o_lqa_section__badge is-new"
             : "o_lqa_section__badge";
-    }
-
-    areaSummary(area) {
-        if (area.summary) {
-            return area.summary;
-        }
-        if (area.module_count === 1) {
-            return "1 modulo";
-        }
-        return `${area.module_count || 0} modulos`;
     }
 
     openArea(area) {

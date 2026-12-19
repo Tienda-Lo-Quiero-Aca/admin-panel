@@ -20,6 +20,18 @@ Qué se puede hacer en cada sección del panel, con qué límites y quién puede
 
 El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda.
 
+**Dashboard inicial.** Muestra cinco resúmenes, con lo de hoy, el total de 7 días y un gráfico por día (al señalar una barra, el número grande pasa a ser el de ese día). Cada tarjeta abre su sección.
+
+| Resumen | Qué cuenta |
+|---|---|
+| **Actualizaciones de premium** | Los cambios que envió el Actualizador. Mientras está en modo simulación, cuenta los simulados y lo aclara. |
+| **Órdenes de Frávega** | Las órdenes por fecha de compra, incluidas las canceladas. |
+| **Publicaciones nuevas en Frávega** | Las que quedaron publicadas, en el día en que se lanzó la tanda desde el Publicador. |
+| **Facturas emitidas** | Las facturas de Xubio por fecha de comprobante, incluidas las licuadas. Salen de la copia de Madre, que puede tardar en actualizarse. |
+| **Licuadas emitidas** | Las facturas con entrega en el día emitidas desde el panel: en lote (con CAE y envío a Mercado Libre) o de a una. |
+
+Los números se actualizan solos cada 5 minutos, o al tocar el botón ↻. Si un servicio está caído, solo su tarjeta queda sin datos.
+
 - **Contraer el menú.** El botón « del pie lo reduce a una columna de íconos, para ganar ancho. Se recuerda en ese navegador.
 - **Favoritos.** Cada sección tiene una estrella al lado. Las marcadas aparecen como accesos directos en el **Dashboard inicial**. Son personales: cada usuario tiene los suyos.
 - **Avisos.** Lo que pasa después de una acción aparece arriba a la derecha: verde cuando salió bien, ámbar para algo a revisar, rojo para un error. Los errores quedan más tiempo en pantalla y se frenan si pasás el mouse por encima.

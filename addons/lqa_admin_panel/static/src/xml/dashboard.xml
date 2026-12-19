@@ -2,13 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="lqa_admin_panel.Dashboard">
         <div t-att-class="'o_lqa_dashboard ' + (isRootDashboard ? 'is-root-dashboard' : '')">
-            <header
-                t-if="!isRootDashboard"
-                t-att-class="{
-                    'o_lqa_dashboard__header': true,
-                    'is-root': isRootDashboard
-                }"
-            >
+            <header t-if="!isRootDashboard" class="o_lqa_dashboard__header">
                 <div>
                     <p class="o_lqa_dashboard__eyebrow">
                         <t t-esc="dashboardEyebrow"/>
@@ -25,98 +19,16 @@
 
             <t t-else="">
                 <t t-if="isRootDashboard">
-                    <div class="o_lqa_dashboard_bento">
-                        <section class="o_lqa_dashboard_areas">
-                            <div class="o_lqa_dashboard_favorites__head">
-                                <div>
-                                    <p>Navegacion</p>
-                                    <h2>Areas de trabajo</h2>
-                                </div>
-                                <span>
-                                    <i class="fa fa-cubes"/>
-                                    <t t-esc="state.areas.length"/>
-                                </span>
-                            </div>
-                            <div class="o_lqa_dashboard_areas__grid">
-                                <button
-                                    type="button"
-                                    t-foreach="state.areas"
-                                    t-as="area"
-                                    t-key="area.code"
-                                    t-att-class="areaCardClass(area)"
-                                    t-on-click="() => this.openArea(area)"
-                                >
-                                    <span class="o_lqa_dashboard_area_icon">
-                                        <i t-att-class="areaIcon(area)"/>
-                                    </span>
-                                    <span class="o_lqa_dashboard_area_content">
-                                        <small t-esc="areaSummary(area)"/>
-                                        <strong t-esc="area.name"/>
-                                        <p t-esc="area.description"/>
-                                        <span class="o_lqa_dashboard_area_meta">
-                                            <span t-if="area.module_count">
-                                                <t t-esc="area.module_count"/>
-                                                modulos
-                                            </span>
-                                            <span t-if="area.section_count">
-                                                <t t-esc="area.section_count"/>
-                                                secciones
-                                            </span>
-                                            <span t-if="!area.module_count and !area.section_count">
-                                                Acceso directo
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <i class="fa fa-arrow-right"/>
-                                </button>
-                            </div>
-                        </section>
-
-                        <aside class="o_lqa_dashboard_rail">
-                            <section class="o_lqa_dashboard_favorites">
-                                <div class="o_lqa_dashboard_favorites__head">
-                                    <div>
-                                        <p>Espacio personal</p>
-                                        <h2>Accesos favoritos</h2>
-                                    </div>
-                                    <span>
-                                        <i class="fa fa-star"/>
-                                        <t t-esc="state.favorites.length"/>
-                                    </span>
-                                </div>
-                                <div
-                                    t-if="!state.favorites.length"
-                                    class="o_lqa_dashboard_favorites__empty"
-                                >
-                                    <span>
-                                        <i class="fa fa-star-o"/>
-                                    </span>
-                                    <div>
-                                        <strong>Todavia no hay favoritos</strong>
-                                        <small>Marca una seccion con la estrella para tenerla siempre a mano.</small>
-                                    </div>
-                                </div>
-                                <div t-else="" class="o_lqa_dashboard_favorites__grid">
-                                    <button
-                                        type="button"
-                                        t-foreach="state.favorites"
-                                        t-as="favorite"
-                                        t-key="favorite.menu_id"
-                                        t-on-click="() => this.openFavorite(favorite)"
-                                    >
-                                        <span class="o_lqa_dashboard_favorite_icon">
-                                            <i t-att-class="favoriteIcon(favorite)"/>
-                                        </span>
-                                        <span>
-                                            <small t-esc="favorite.path || 'Panel Interno'"/>
-                                            <strong t-esc="favorite.name"/>
-                                        </span>
-                                        <i class="fa fa-arrow-right"/>
-                                    </button>
-                                </div>
-                            </section>
-                        </aside>
-                    </div>
+                    <LqaHome
+                        areas="state.areas"
+                        modules="state.modules"
+                        favorites="state.favorites"
+                        favoriteIcon.bind="favoriteIcon"
+                        openArea.bind="openArea"
+                        openModule.bind="openModule"
+                        openSection.bind="openSection"
+                        openFavorite.bind="openFavorite"
+                    />
                 </t>
 
                 <t t-if="showsModules">
