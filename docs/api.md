@@ -181,6 +181,8 @@ La Auditoría lee los logs del servicio `update-catalog-meli`. Los pide el servi
 - `POST /api/v2/logs/events/search` trae las filas, de a 50, con cursor.
 - `POST /api/v2/logs/analytics/aggregate` trae los totales por resultado y motivo.
 
+La **alerta de fallas** usa la misma búsqueda: pide los intentos fallidos de las últimas 24 horas y, si alguno agotó los reintentos, confirma con una segunda búsqueda que la publicación no se haya procesado después. El servidor guarda la respuesta 4 minutos en memoria, así todos los paneles abiertos comparten la consulta (Datadog permite unas 300 por hora).
+
 Se leen dos mensajes: `Premium listing sync result` (uno por aviso) y `Classic item update job attempt failed` (uno por intento fallido). El panel entiende los campos sueltos (`classicPrice`) y los agrupados (`classic.price`).
 
 Además, el panel arma links a Datadog (Logs del Publicador, Live Tail de la Central de Promociones, Auditoría), que se abren con la sesión de cada usuario y no usan esas claves.

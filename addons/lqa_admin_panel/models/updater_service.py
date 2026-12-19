@@ -16,6 +16,10 @@ VARIABLE_NAME = re.compile(r"^[a-z0-9_-]{1,50}$")
 MLA = re.compile(r"^MLA-?(\d{6,})$", re.IGNORECASE)
 SKU = re.compile(r"^[\w./ -]{1,80}$")
 
+# Ultima respuesta de get_failures, por base y cuenta de Datadog. Vive en el
+# proceso: asi todos los paneles abiertos comparten una sola busqueda.
+_failures_cache = {}
+
 
 class LqaUpdaterVariableChange(models.Model):
     """Quien cambio que. Catalog Sync solo guarda el valor actual."""
@@ -60,6 +64,8 @@ class LqaUpdaterService(models.AbstractModel):
     DATADOG_API_URL = "https://api.us5.datadoghq.com"
     DATADOG_TIMEOUT = 20
     AUDIT_PAGE = 50
+    FAILURES_SECONDS = 240
+    FAILURES_MAX = 20
     RANGES = {"1h": 3600, "24h": 86400, "7d": 7 * 86400}
     RESULT_LOG = '"Premium listing sync result"'
     FAILED_LOG = '"Classic item update job attempt failed"'
@@ -279,6 +285,78 @@ class LqaUpdaterService(models.AbstractModel):
         if not cursor:
             result["summary"] = self._audit_summary(config, scope, time_filter)
         return result
+
+    @api.model
+    def get_failures(self):
+        """Publicaciones que el Actualizador no pudo actualizar en 24 horas.
+
+        Es lo que dispara la alerta del panel. Solo cuenta cuando se agotaron
+        los reintentos: antes, el Actualizador suele recuperarse solo. Si la
+        publicacion se proceso bien despues, deja de figurar.
+        """
+        self._check_access()
+        config = self._datadog_config()
+        if not config["api_key"] or not config["app_key"]:
+            return []
+        key = (self.env.cr.dbname, config["url"], config["app_key"])
+        cached = _failures_cache.get(key)
+        if cached and time.time() - cached[0] < self.FAILURES_SECONDS:
+            return cached[1]
+        failures = self._fetch_failures(config)
+        _failures_cache[key] = (time.time(), failures)
+        return failures
+
+    def _fetch_failures(self, config):
+        failed = {}
+        for row in self._latest_logs(config, self.FAILED_LOG):
+            item = row["classic_id"]
+            if (
+                row["outcome"] == "failed"
+                and (row["attempt"] or 0) >= (row["max_attempts"] or 1)
+                and MLA.match(item)
+            ):
+                # Vienen de la mas nueva a la mas vieja: queda la ultima.
+                failed.setdefault(item, row)
+        if not failed:
+            return []
+        items = list(failed)[: self.FAILURES_MAX]
+        joined = " OR ".join(items)
+        recovered = {}
+        for row in self._latest_logs(
+            config,
+            f"{self.RESULT_LOG} "
+            f"(@classicItemId:({joined}) OR @classic.itemId:({joined}))",
+        ):
+            recovered.setdefault(row["classic_id"], row["date"])
+        return [
+            {
+                "id": failed[item]["id"],
+                "item": item,
+                "sku": failed[item]["sku"],
+                "date": failed[item]["date"],
+                "error": failed[item]["error"],
+                "attempts": failed[item]["attempt"],
+            }
+            for item in items
+            if recovered.get(item, "") <= failed[item]["date"]
+        ]
+
+    def _latest_logs(self, config, query):
+        start, end = self._audit_window("24h", False)
+        found = self._datadog_post(
+            config,
+            "/api/v2/logs/events/search",
+            {
+                "filter": {
+                    "query": f"service:{self.DATADOG_SERVICE} {query}",
+                    "from": str(start),
+                    "to": str(end),
+                },
+                "sort": "-timestamp",
+                "page": {"limit": 1000},
+            },
+        )
+        return [self._audit_row(log) for log in found.get("data") or []]
 
     def _audit_window(self, range_code, window):
         if window:

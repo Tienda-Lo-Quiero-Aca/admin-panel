@@ -83,7 +83,7 @@ config/                    configuración de Odoo
 | `lqa.accounting.service` | `accounting_arca.py` | Administración |
 | `lqa.user.management.service` | `user_management_service.py` | Usuarios y permisos |
 
-**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
+**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `updater_alerts` (la alerta global de fallas), `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management` y `dashboard`. Además, `navigation.js` (el menú lateral), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
 
 ---
 

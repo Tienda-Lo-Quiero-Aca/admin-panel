@@ -1,0 +1,308 @@
+// Alerta de fallas del Actualizador: tarjetas de vidrio que se apilan arriba a
+// la derecha y se despliegan al pasar el mouse. Sin min()/max(): libsass.
+
+$al-ink: #16192c;
+$al-soft: #474d66;
+$al-accent: #4450c9;
+$al-danger: #d63655;
+$al-height: 92px;
+$al-gap: 8px;
+$al-peek: 9px;
+// Resorte sin rebote: arranca rapido y se asienta de a poco.
+$al-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+@keyframes o_lqa_alerts_in {
+    from {
+        opacity: 0;
+        translate: calc(100% + 24px) 0;
+    }
+}
+
+@keyframes o_lqa_alerts_fade {
+    from {
+        opacity: 0;
+    }
+}
+
+.o_lqa_alerts {
+    position: fixed;
+    z-index: 1060;
+    top: 16px;
+    right: 16px;
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    color: $al-ink;
+    font-size: 13px;
+
+    button {
+        border: 0;
+        font-family: inherit;
+    }
+
+    button:focus-visible {
+        outline: 2px solid $al-accent;
+        outline-offset: 1px;
+    }
+}
+
+.o_lqa_alerts__stack {
+    position: relative;
+    height: calc(#{$al-height} + (var(--count) - 1) * #{$al-peek});
+    animation: o_lqa_alerts_in 0.6s $al-ease;
+
+    // Llega hasta el borde de los botones: el mouse no se "cae" entre tarjetas.
+    &.is-expanded {
+        height: calc(var(--count) * #{$al-height + $al-gap} + 40px);
+    }
+}
+
+.o_lqa_alert {
+    position: absolute;
+    z-index: calc(10 - var(--i));
+    top: 0;
+    right: 0;
+    left: 0;
+    height: $al-height;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 22px;
+    background: rgba(250, 251, 255, 0.92);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+        0 0 0 0.5px rgba(22, 25, 44, 0.12),
+        0 16px 44px -8px rgba(22, 25, 44, 0.28),
+        0 4px 12px rgba(22, 25, 44, 0.08);
+    touch-action: pan-y;
+    transform:
+        translate(var(--drag, 0), calc(var(--i) * #{$al-peek}))
+        scale(calc(1 - var(--i) * 0.05));
+    transform-origin: 50% 100%;
+    transition:
+        transform 0.5s $al-ease,
+        opacity 0.3s ease;
+    user-select: none;
+
+    .is-expanded & {
+        transform: translate(var(--drag, 0), calc(var(--i) * #{$al-height + $al-gap}));
+    }
+
+    // Apiladas, las de atras son solo el borde que asoma.
+    .o_lqa_alerts__stack:not(.is-expanded) &:not(:first-child) {
+        background: rgba(240, 242, 250, 0.96);
+
+        > * {
+            visibility: hidden;
+        }
+    }
+
+    &.is-dragging {
+        transition: none;
+    }
+
+    &.is-leaving,
+    .is-expanded &.is-leaving {
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(calc(100% + 24px), calc(var(--i) * #{$al-height + $al-gap}));
+    }
+}
+
+.o_lqa_alerts__stack:not(.is-expanded) .o_lqa_alert.is-leaving {
+    transform: translate(calc(100% + 24px), calc(var(--i) * #{$al-peek}));
+}
+
+.o_lqa_alert__body {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    gap: 13px;
+    padding: 0 16px 0 14px;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    transition: background-color 0.1s ease-out;
+
+    &:active {
+        background: rgba(22, 25, 44, 0.05);
+    }
+}
+
+.o_lqa_alert__icon {
+    position: relative;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #6571e6, $al-accent);
+    color: #fff;
+    font-size: 20px;
+
+    &::after {
+        content: "!";
+        position: absolute;
+        top: -5px;
+        right: -6px;
+        display: grid;
+        width: 19px;
+        height: 19px;
+        place-items: center;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        background: $al-danger;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1;
+    }
+}
+
+.o_lqa_alert__text {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+
+    strong {
+        overflow: hidden;
+        font-size: 14px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.o_lqa_alert__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: $al-soft;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.o_lqa_alert__detail {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: $al-soft;
+    line-height: 1.3;
+
+    // Lugar para el "+3" de la pila.
+    .o_lqa_alerts__stack:not(.is-expanded) .o_lqa_alert:not(:only-child) & {
+        padding-right: 44px;
+    }
+}
+
+.o_lqa_alert__more {
+    position: absolute;
+    right: 14px;
+    bottom: 10px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(22, 25, 44, 0.09);
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+
+    .is-expanded & {
+        display: none;
+    }
+}
+
+.o_lqa_alert__close {
+    position: absolute;
+    top: -7px;
+    left: -7px;
+    display: grid;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 0.5px rgba(22, 25, 44, 0.16), 0 2px 8px rgba(22, 25, 44, 0.2);
+    color: $al-soft;
+    font-size: 11px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+
+    // Area de toque mas grande que el circulo.
+    &::after {
+        content: "";
+        position: absolute;
+        inset: -8px;
+    }
+
+    .o_lqa_alert:hover &,
+    &:focus-visible {
+        opacity: 1;
+    }
+}
+
+.o_lqa_alerts__actions {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    gap: 8px;
+    animation: o_lqa_alerts_fade 0.3s ease;
+
+    button {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 999px;
+        background: rgba(250, 251, 255, 0.85);
+        backdrop-filter: blur(20px) saturate(180%);
+        box-shadow: 0 0 0 0.5px rgba(22, 25, 44, 0.14), 0 6px 18px rgba(22, 25, 44, 0.16);
+        color: $al-ink;
+        font-weight: 600;
+
+        &:active {
+            background: #e6e9f6;
+        }
+    }
+}
+
+// Los avisos comunes salen en la misma esquina: bajan para no taparse.
+.o_notification_manager:has(~ .o_lqa_alerts .o_lqa_alerts__stack),
+.o_lqa_alerts:has(.o_lqa_alerts__stack) ~ .o_notification_manager {
+    top: 140px !important;
+}
+
+// En pantallas tactiles no hay "pasar por encima": la cruz esta siempre.
+@media (hover: none) {
+    .o_lqa_alert__close {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 575px) {
+    .o_lqa_alerts {
+        top: 12px;
+        right: 12px;
+        width: calc(100vw - 24px);
+        max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_lqa_alerts__stack {
+        animation: o_lqa_alerts_fade 0.2s ease;
+    }
+
+    .o_lqa_alert {
+        transition: opacity 0.2s ease;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .o_lqa_alert,
+    .o_lqa_alerts__actions button {
+        border-color: $al-soft;
+        background: #fff;
+        backdrop-filter: none;
+    }
+}

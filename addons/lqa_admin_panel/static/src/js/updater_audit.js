@@ -41,12 +41,15 @@ export class LqaUpdaterAudit extends Component {
         this.action = useService("action");
         this.ranges = RANGES;
         this.requestId = 0;
+        // La alerta de fallas abre la pantalla ya filtrada.
+        const context = this.props.action?.context || {};
+        const search = context.lqa_search || "";
         this.state = useState({
             range: "24h",
-            outcome: "all",
+            outcome: context.lqa_outcome || "all",
             reason: "",
-            text: "",
-            search: "",
+            text: search,
+            search,
             configured: true,
             canConfigure: false,
             summary: null,

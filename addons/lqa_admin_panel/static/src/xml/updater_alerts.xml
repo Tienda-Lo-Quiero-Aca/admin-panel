@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.UpdaterAlerts">
+        <div class="o_lqa_alerts" role="status">
+            <section
+                t-if="state.failures.length"
+                t-att-class="{ 'o_lqa_alerts__stack': true, 'is-expanded': state.expanded }"
+                t-att-style="style"
+                aria-label="Fallas del Actualizador"
+                t-on-pointerenter="onPointerEnter"
+                t-on-pointerleave="onPointerLeave"
+                t-on-focusin="onFocusIn"
+                t-on-keydown="onKeydown"
+            >
+                <article
+                    t-foreach="cards"
+                    t-as="failure"
+                    t-key="failure.id"
+                    t-att-class="{ 'o_lqa_alert': true, 'is-leaving': state.leaving.includes(failure.id) }"
+                    t-att-style="'--i: ' + failure_index"
+                    t-on-pointerdown="onPointerDown"
+                    t-on-pointermove="onPointerMove"
+                    t-on-pointerup="(ev) => this.onPointerUp(ev, failure)"
+                    t-on-pointercancel="(ev) => this.onPointerUp(ev, failure)"
+                >
+                    <button type="button" class="o_lqa_alert__body" t-on-click="() => this.onCardClick(failure)">
+                        <span class="o_lqa_alert__icon" aria-hidden="true"><i class="fa fa-refresh"/></span>
+                        <span class="o_lqa_alert__text">
+                            <span class="o_lqa_alert__meta">
+                                <span>Actualizador</span>
+                                <time t-esc="ago(failure)"/>
+                            </span>
+                            <strong t-esc="title(failure)"/>
+                            <span class="o_lqa_alert__detail" t-esc="detail(failure)"/>
+                        </span>
+                    </button>
+                    <span t-if="failure_first and isStack" class="o_lqa_alert__more" t-esc="'+' + hidden"/>
+                    <button type="button" class="o_lqa_alert__close" aria-label="Cerrar" title="Cerrar" t-on-click="() => this.dismiss([failure.id])">
+                        <i class="fa fa-times"/>
+                    </button>
+                </article>
+                <div t-if="isStack and state.expanded" class="o_lqa_alerts__actions">
+                    <button type="button" t-on-click="() => this.openAudit()">
+                        <t t-esc="'Ver las ' + state.failures.length"/>
+                    </button>
+                    <button type="button" t-on-click="dismissAll">Borrar todas</button>
+                </div>
+            </section>
+        </div>
+    </t>
+</templates>

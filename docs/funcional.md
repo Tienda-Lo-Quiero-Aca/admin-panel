@@ -157,6 +157,12 @@ Qué hizo el Actualizador cada vez que cambió una clásica, según sus logs en 
 | **Sin cambios** | No había nada para hacer, o no se podía. Al lado está el motivo, y se puede filtrar por él. |
 | **Error** | Falló un intento. Cada aviso se reintenta hasta 5 veces, así que una misma publicación puede aparecer más de una vez. |
 
+**Alerta de fallas.** Con el panel abierto, en cualquier sección, cada 5 minutos se revisa si alguna publicación quedó sin actualizar. Si hay, aparece una alerta arriba a la derecha y se queda hasta que la cierres (con la ✕ o arrastrándola a la derecha). Al tocarla se abre Auditoría con esa publicación.
+
+- Solo avisa cuando se agotaron los reintentos. Los intentos que fallan y después salen bien no generan alerta.
+- Mira las últimas 24 horas, así que también avisa de lo que falló con el panel cerrado. Si la publicación se procesó bien después, la alerta se va sola.
+- Lo que cerrás no vuelve a aparecer en ese navegador. Cada usuario cierra las suyas.
+
 La pantalla no se refresca sola, porque Datadog limita las consultas por hora: usá **Actualizar**. **Ver en Datadog** abre la misma búsqueda allá.
 
 ---
