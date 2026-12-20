@@ -5,17 +5,17 @@ import {
     onMounted,
     onPatched,
     onWillStart,
-    onWillUnmount,
     useState,
 } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useBus, useService } from "@web/core/utils/hooks";
 
+import { LqaArea } from "./area";
 import { LqaHome } from "./home";
 
 export class LqaAdminDashboard extends Component {
     static template = "lqa_admin_panel.Dashboard";
-    static components = { LqaHome };
+    static components = { LqaArea, LqaHome };
 
     setup() {
         this.action = useService("action");
@@ -37,12 +37,9 @@ export class LqaAdminDashboard extends Component {
             this.state.favorites = detail?.favorites || [];
         });
 
-        this.updateRootDashboardClass();
-        onMounted(() => this.updateRootDashboardClass());
-        onPatched(() => this.updateRootDashboardClass());
-        onWillUnmount(() => {
-            document.body.classList.remove("o_lqa_root_dashboard");
-        });
+        this.announceArea();
+        onMounted(() => this.announceArea());
+        onPatched(() => this.announceArea());
 
         // Sin await: la vista se dibuja al instante con su estado de carga y los
         // datos llegan despues. Esperarlos dejaba congelada la pantalla anterior
@@ -54,8 +51,7 @@ export class LqaAdminDashboard extends Component {
         });
     }
 
-    updateRootDashboardClass() {
-        document.body.classList.toggle("o_lqa_root_dashboard", this.isRootDashboard);
+    announceArea() {
         const area = this.selectedArea;
         this.env.bus.trigger("lqa-dashboard-context-changed", {
             isRootDashboard: this.isRootDashboard,
@@ -105,66 +101,21 @@ export class LqaAdminDashboard extends Component {
         return !this.state.areaCode && !this.state.selectedModuleCode;
     }
 
-    get showsModules() {
-        return Boolean(this.state.areaCode || this.state.selectedModuleCode);
-    }
-
-    get dashboardTitle() {
-        return this.selectedModule?.name || this.selectedArea?.name || "Panel principal";
-    }
-
-    get dashboardSubtitle() {
-        return (
-            this.selectedModule?.description ||
-            this.selectedArea?.description ||
-            "Vista general de las areas internas."
-        );
-    }
-
-    get dashboardEyebrow() {
-        if (this.selectedModule) {
-            return `${this.selectedArea?.name || "Area"} / Dashboard`;
-        }
-        if (this.selectedArea) {
-            return "Area / Dashboard";
-        }
-        return "Panel interno";
-    }
-
-    moduleIcon(module) {
-        if (module.code === "mercadolibre") {
-            return "fa fa-shopping-bag";
-        }
-        if (module.code === "actualizador") {
-            return "fa fa-refresh";
-        }
-        if (module.code === "automeli") {
-            return "fa fa-cubes";
-        }
-        if (module.code === "retailers") {
-            return "fa fa-building-o";
-        }
-        if (module.code === "administracion") {
-            return "fa fa-calculator";
-        }
-        return "fa fa-cube";
-    }
-
-    moduleLogo(module) {
-        if (module.code === "mercadolibre") {
-            return "/lqa_admin_panel/static/src/img/mercadolibre-logo.png";
-        }
-        if (module.code === "automeli") {
-            return "/lqa_admin_panel/static/src/img/automeli-logo.png";
-        }
-        return false;
-    }
-
-    sectionBadgeClass(section) {
-        const badge = String(section.badge || "").toLowerCase();
-        return badge.includes("nuevo")
-            ? "o_lqa_section__badge is-new"
-            : "o_lqa_section__badge";
+    // El tablero de un modulo vuelve a su area; el de un area, al inicio.
+    get area() {
+        const module = this.selectedModule;
+        const parent = module ? this.selectedArea : null;
+        return {
+            title: module?.name || this.selectedArea?.name || "",
+            description: module?.description || this.selectedArea?.description || "",
+            backLabel: parent?.name || "Inicio",
+            goBack: () =>
+                parent
+                    ? this.openArea(parent)
+                    : this.action.doAction("lqa_admin_panel.action_lqa_dashboard", {
+                          clearBreadcrumbs: true,
+                      }),
+        };
     }
 
     openArea(area) {
@@ -188,11 +139,7 @@ export class LqaAdminDashboard extends Component {
     openSection(section) {
         if (section.action_id) {
             this.openAction(section.action_id);
-            return;
         }
-        this.notification.add("Esta sección esta preparada para definir más adelante.", {
-            type: "info",
-        });
     }
 
     async openFavorite(favorite) {

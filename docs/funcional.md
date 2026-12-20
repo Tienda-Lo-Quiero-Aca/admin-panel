@@ -30,7 +30,9 @@ El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli 
 | **Facturas emitidas** | Las facturas de Xubio por fecha de comprobante, incluidas las licuadas. Salen de la copia de Madre, que puede tardar en actualizarse. |
 | **Licuadas emitidas** | Las facturas con entrega en el día emitidas desde el panel: en lote (con CAE y envío a Mercado Libre) o de a una. |
 
-Los números se actualizan solos cada 5 minutos, o al tocar el botón ↻. Si un servicio está caído, solo su tarjeta queda sin datos.
+Los números se actualizan solos cada 5 minutos, o al tocar el botón ↻. Si un servicio falla, su tarjeta sigue mostrando el último dato y aclara de qué hora es; si todavía no había ninguno, dice "Sin datos".
+
+**Tablero de Comercial.** Todas las secciones del área agrupadas por módulo, con lo que hace cada una. Auditoría, Orders y Seguimiento muestran además su número de hoy y los últimos 7 días. MercadoLibre y Automeli tienen el mismo tablero, solo con sus secciones.
 
 - **Contraer el menú.** El botón « del pie lo reduce a una columna de íconos, para ganar ancho. Se recuerda en ese navegador.
 - **Favoritos.** Cada sección tiene una estrella al lado. Las marcadas aparecen como accesos directos en el **Dashboard inicial**. Son personales: cada usuario tiene los suyos.

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.SummaryRefresh">
+        <span class="o_lqa_home__updated" role="status" t-esc="summary.loading ? 'Actualizando…' : summary.updatedAt"/>
+        <button type="button" class="o_lqa_home__refresh" t-att-disabled="summary.loading" aria-label="Actualizar" title="Actualizar" t-on-click="() => this.summary.load(true)">
+            <i t-att-class="summary.loading ? 'fa fa-refresh fa-spin' : 'fa fa-refresh'"/>
+        </button>
+    </t>
+
     <t t-name="lqa_admin_panel.Home">
         <div class="o_lqa_home">
             <header class="o_lqa_home__header">
@@ -7,10 +14,7 @@
                     <p t-esc="today"/>
                     <h1 t-esc="greeting"/>
                 </div>
-                <span class="o_lqa_home__updated" role="status" t-esc="state.loading ? 'Actualizando…' : updatedAt"/>
-                <button type="button" class="o_lqa_home__refresh" t-att-disabled="state.loading" aria-label="Actualizar" title="Actualizar" t-on-click="() => this.load(true)">
-                    <i t-att-class="state.loading ? 'fa fa-refresh fa-spin' : 'fa fa-refresh'"/>
-                </button>
+                <t t-call="lqa_admin_panel.SummaryRefresh"/>
             </header>
 
             <nav t-if="props.favorites.length" class="o_lqa_home__favorites" aria-label="Accesos favoritos">
@@ -22,7 +26,8 @@
                     t-att-title="favorite.full_path"
                     t-on-click="() => props.openFavorite(favorite)"
                 >
-                    <i t-att-class="props.favoriteIcon(favorite)"/>
+                    <img t-if="favoriteMark(favorite)" t-att-src="favoriteMark(favorite)" alt=""/>
+                    <i t-else="" t-att-class="props.favoriteIcon(favorite)"/>
                     <span>
                         <strong t-esc="favorite.name"/>
                         <small t-esc="favorite.path"/>
@@ -38,7 +43,10 @@
                 <div class="o_lqa_home__areahead">
                     <h2 t-esc="area.name"/>
                     <nav t-att-aria-label="'Secciones de ' + area.name">
-                        <button t-foreach="shortcuts(area)" t-as="shortcut" t-key="shortcut.key" type="button" t-on-click="shortcut.open" t-esc="shortcut.name"/>
+                        <button t-foreach="shortcuts(area)" t-as="shortcut" t-key="shortcut.key" type="button" t-att-class="{ 'is-logo': shortcut.logo }" t-att-title="shortcut.name" t-on-click="shortcut.open">
+                            <img t-if="shortcut.logo" t-att-src="shortcut.logo" t-att-alt="shortcut.name"/>
+                            <t t-else="" t-esc="shortcut.name"/>
+                        </button>
                     </nav>
                     <button type="button" class="o_lqa_home__open" t-on-click="() => props.openArea(area)">
                         Ver todo
@@ -55,7 +63,8 @@
                         t-attf-class="is-{{tile.code}}"
                     >
                         <button type="button" class="o_lqa_home__tilehead" t-on-click="() => this.openTile(tile)">
-                            <span class="o_lqa_home__icon"><i t-att-class="tile.icon"/></span>
+                            <img t-if="tile.logo" class="o_lqa_home__logo" t-att-src="tile.logo" alt=""/>
+                            <span t-else="" class="o_lqa_home__icon"><i t-att-class="tile.icon"/></span>
                             <span t-esc="tile.label"/>
                             <i class="fa fa-angle-right"/>
                         </button>
@@ -94,7 +103,7 @@
                                     </span>
                                 </div>
                             </div>
-                            <p class="o_lqa_home__note" t-esc="tile.note"/>
+                            <p class="o_lqa_home__note" t-att-title="tile.staleError" t-esc="tile.note"/>
                         </t>
                     </article>
 
@@ -110,6 +119,54 @@
                     </button>
                 </div>
             </section>
+        </div>
+    </t>
+
+    <t t-name="lqa_admin_panel.Area">
+        <div class="o_lqa_home o_lqa_area">
+            <button type="button" class="o_lqa_area__back" t-on-click="props.goBack">
+                <i class="fa fa-angle-left"/>
+                <t t-esc="props.backLabel"/>
+            </button>
+            <header class="o_lqa_home__header">
+                <img t-if="single and mark(single)" t-att-src="mark(single)" alt=""/>
+                <div>
+                    <h1 t-esc="props.title"/>
+                    <p t-esc="props.description"/>
+                </div>
+                <t t-if="hasMetrics" t-call="lqa_admin_panel.SummaryRefresh"/>
+            </header>
+
+            <div t-att-class="{ 'o_lqa_area__modules': true, 'is-single': single }">
+                <section t-foreach="props.modules" t-as="module" t-key="module.code" t-attf-class="o_lqa_area__module is-{{module.code}}">
+                    <header t-if="!single">
+                        <img t-if="mark(module)" class="o_lqa_home__logo" t-att-src="mark(module)" alt=""/>
+                        <span t-else="" class="o_lqa_home__icon"><i t-att-class="icon(module.code)"/></span>
+                        <div>
+                            <h2 t-esc="module.name"/>
+                            <p t-esc="module.description"/>
+                        </div>
+                    </header>
+                    <button t-foreach="module.sections" t-as="section" t-key="section.code" type="button" t-on-click="() => props.openSection(section)">
+                        <t t-set="metric" t-value="sectionMetric(module, section)"/>
+                        <span class="o_lqa_home__icon"><i t-att-class="icon(module.code + '.' + section.code)"/></span>
+                        <span class="o_lqa_area__text">
+                            <strong t-esc="section.name"/>
+                            <small t-esc="section.description"/>
+                        </span>
+                        <span t-if="metric" class="o_lqa_area__metric" t-att-title="metric.detail">
+                            <span class="o_lqa_area__spark" aria-hidden="true">
+                                <i t-foreach="metric.bars" t-as="bar" t-key="bar_index" t-att-style="bar"/>
+                            </span>
+                            <span>
+                                <strong t-esc="metric.value"/>
+                                <small t-esc="metric.label"/>
+                            </span>
+                        </span>
+                        <i class="fa fa-angle-right"/>
+                    </button>
+                </section>
+            </div>
         </div>
     </t>
 </templates>

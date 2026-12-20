@@ -3,7 +3,7 @@
     <record id="panel_module_mercadolibre" model="lqa.panel.module">
         <field name="name">MercadoLibre</field>
         <field name="code">mercadolibre</field>
-        <field name="description">Gestion comercial y operativa de integraciones MercadoLibre.</field>
+        <field name="description">Publicaciones, precios y promociones de la cuenta.</field>
         <field name="sequence">10</field>
         <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_dashboard</field>
     </record>
@@ -11,37 +11,15 @@
     <record id="panel_module_updater" model="lqa.panel.module">
         <field name="name">Actualizador</field>
         <field name="code">actualizador</field>
-        <field name="description">Copia precio, stock y estado de cada publicacion clasica de MercadoLibre a su premium.</field>
+        <field name="description">Copia precio, stock y estado de cada publicación clásica a su premium.</field>
         <field name="sequence">15</field>
         <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_updater_variables</field>
-    </record>
-
-    <record id="panel_section_updater_variables" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_updater"/>
-        <field name="name">Variables de Pricing</field>
-        <field name="code">variables</field>
-        <field name="description">Porcentajes que se suman al precio de la clasica para calcular el de la premium.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
-        <field name="sequence">10</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_variables</field>
-    </record>
-
-    <record id="panel_section_updater_audit" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_updater"/>
-        <field name="name">Auditoria</field>
-        <field name="code">audit</field>
-        <field name="description">Que hizo el Actualizador con cada publicacion y por que, segun sus logs en Datadog.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
-        <field name="sequence">20</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_audit</field>
     </record>
 
     <record id="panel_module_automeli" model="lqa.panel.module">
         <field name="name">Automeli</field>
         <field name="code">automeli</field>
-        <field name="description">Herramientas internas de Automeli para operar catalogo y procesos comerciales.</field>
+        <field name="description">Productos importados con sus costos y stock.</field>
         <field name="sequence">20</field>
         <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_automeli_dashboard</field>
     </record>
@@ -49,7 +27,7 @@
     <record id="panel_module_retailers" model="lqa.panel.module">
         <field name="name">Retailers</field>
         <field name="code">retailers</field>
-        <field name="description">Marketplaces retail con productos, imports y estado operativo por canal.</field>
+        <field name="description">Frávega, OnCity, Megatone y Google Merchant.</field>
         <field name="sequence">30</field>
         <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_retailers_dashboard</field>
     </record>
@@ -57,315 +35,226 @@
     <record id="panel_module_administracion" model="lqa.panel.module">
         <field name="name">Administracion</field>
         <field name="code">administracion</field>
-        <field name="description">Gestion administrativa, contable y fiscal de operaciones internas.</field>
+        <field name="description">Facturación, clientes y comprobantes.</field>
         <field name="sequence">70</field>
         <field name="dashboard_action_xmlid">lqa_admin_panel.action_lqa_administracion_dashboard</field>
     </record>
 
-    <record id="panel_section_automeli_catalog" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_automeli"/>
-        <field name="name">Catalogo</field>
-        <field name="code">catalog</field>
-        <field name="description">Snapshots de productos Automeli con costos, stock y estado de publicaciones.</field>
-        <field name="badge">Activo</field>
-        <field name="status">available</field>
-        <field name="sequence">10</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_automeli_catalog_api</field>
-    </record>
-
     <record id="panel_section_mercadolibre_placeholder" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_mercadolibre"/>
-        <field name="name">Catalogo</field>
+        <field name="name">Catálogo</field>
         <field name="code">catalog</field>
-        <field name="description">Productos MercadoLibre con rendimiento, ventas, visitas, stock y facturacion.</field>
-        <field name="badge">Activo</field>
-        <field name="status">available</field>
+        <field name="description">Ventas, visitas y stock de cada publicación.</field>
         <field name="sequence">10</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_catalog</field>
+        <field name="active" eval="True"/>
     </record>
 
-    <record id="panel_section_mercadolibre_deleter" model="lqa.panel.section">
+    <record id="panel_section_mercadolibre_selections" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_mercadolibre"/>
-        <field name="name">Eliminador</field>
-        <field name="code">deleter</field>
-        <field name="description">Eliminacion masiva de publicaciones por texto, CSV o seleccion desde el catalogo.</field>
-        <field name="badge">Activo</field>
-        <field name="status">available</field>
-        <field name="sequence">20</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_deleter</field>
+        <field name="name">Selecciones</field>
+        <field name="code">selections</field>
+        <field name="description">Grupos de publicaciones guardados.</field>
+        <field name="sequence">15</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_selections</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_mercadolibre_pricing" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_mercadolibre"/>
         <field name="name">Pricing</field>
         <field name="code">pricing</field>
-        <field name="description">Composicion masiva de precios desde CSV o carga manual con resultado descargable.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
-        <field name="sequence">25</field>
+        <field name="description">Cambios de precio masivos, por CSV o a mano.</field>
+        <field name="sequence">20</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_pricing</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_mercadolibre_promotions" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_mercadolibre"/>
         <field name="name">Central de Promociones</field>
         <field name="code">promotions</field>
-        <field name="description">Promociones, catalogos y ordenes con aporte ML desde la central CPE.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
+        <field name="description">Campañas y el aporte de Mercado Libre.</field>
         <field name="sequence">30</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_promotions</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_mercadolibre_deleter" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_mercadolibre"/>
+        <field name="name">Eliminador</field>
+        <field name="code">deleter</field>
+        <field name="description">Baja masiva de publicaciones.</field>
+        <field name="sequence">40</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_deleter</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_mercadolibre_monitor" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_mercadolibre"/>
         <field name="name">Monitor</field>
         <field name="code">monitor</field>
-        <field name="description">Qué está procesando Catalog Sync ahora: notificaciones, carga del catálogo y memoria.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
-        <field name="sequence">40</field>
+        <field name="description">Qué está procesando Catalog Sync ahora.</field>
+        <field name="sequence">50</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_mercadolibre_monitor</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_updater_variables" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_updater"/>
+        <field name="name">Variables de Pricing</field>
+        <field name="code">variables</field>
+        <field name="description">Porcentajes para calcular el precio premium.</field>
+        <field name="sequence">10</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_variables</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_updater_audit" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_updater"/>
+        <field name="name">Auditoría</field>
+        <field name="code">audit</field>
+        <field name="description">Qué hizo con cada publicación y por qué.</field>
+        <field name="sequence">20</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_audit</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_automeli_catalog" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_automeli"/>
+        <field name="name">Catálogo</field>
+        <field name="code">catalog</field>
+        <field name="description">Productos con costos, stock y estado.</field>
+        <field name="sequence">10</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_automeli_catalog_api</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_automeli_selections" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_automeli"/>
+        <field name="name">Selecciones</field>
+        <field name="code">selections</field>
+        <field name="description">Grupos de productos guardados.</field>
+        <field name="sequence">20</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_automeli_selections</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_retailers_marketplaces" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_retailers"/>
         <field name="name">Marketplaces</field>
         <field name="code">marketplaces</field>
-        <field name="description">Google Merchant, Fravega, OnCity y Megatone con productos, imports y status.</field>
-        <field name="badge">4 canales</field>
-        <field name="status">available</field>
+        <field name="description">Productos, importaciones y estado por canal.</field>
         <field name="sequence">10</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_marketplaces</field>
-        <field name="active">True</field>
+        <field name="active" eval="True"/>
     </record>
 
-    <record id="panel_section_administracion_clients" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_administracion"/>
-        <field name="name">Clientes</field>
-        <field name="code">clients</field>
-        <field name="description">Clientes con issues fiscales, alta por TLQV y consumidor final con DNI.</field>
-        <field name="badge">Xubio</field>
-        <field name="status">available</field>
-        <field name="sequence">10</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_clients</field>
-        <field name="active">True</field>
-    </record>
-
-    <record id="panel_section_administracion_arca_billing" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_administracion"/>
-        <field name="name">Comprobantes</field>
-        <field name="code">arca_billing</field>
-        <field name="description">Consulta y auditoria de comprobantes sincronizados con Xubio.</field>
-        <field name="badge">Xubio</field>
-        <field name="status">available</field>
-        <field name="sequence">20</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_arca_billing</field>
-        <field name="active">True</field>
-    </record>
-
-    <record id="panel_section_administracion_xubio_facturacion" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_administracion"/>
-        <field name="name">Facturacion</field>
-        <field name="code">xubio_facturacion</field>
-        <field name="description">Creacion de facturas conectada a Xubio.</field>
-        <field name="badge">Xubio</field>
-        <field name="status">available</field>
-        <field name="sequence">25</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_xubio_facturacion</field>
-        <field name="active">True</field>
-    </record>
-
-    <record id="panel_section_administracion_xubio" model="lqa.panel.section">
-        <field name="module_id" ref="panel_module_administracion"/>
-        <field name="name">Xubio</field>
-        <field name="code">xubio</field>
-        <field name="description">Clientes y comprobantes contables conectados a Xubio.</field>
-        <field name="badge">3 secciones</field>
-        <field name="status">available</field>
-        <field name="sequence">30</field>
-        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_xubio</field>
-        <field name="active">True</field>
+    <record id="panel_section_retailers_catalog" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_retailers"/>
+        <field name="name">Catálogo</field>
+        <field name="code">catalog</field>
+        <field name="description">Productos disponibles para publicar.</field>
+        <field name="sequence">15</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_catalog</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_retailers_orders" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_retailers"/>
         <field name="name">Orders</field>
         <field name="code">orders</field>
-        <field name="description">Ordenes de Fravega, Megatone y OnCity por periodo o rango custom.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
+        <field name="description">Ventas de Frávega, Megatone y OnCity.</field>
         <field name="sequence">20</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_orders</field>
-        <field name="active">True</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_retailers_publisher" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_retailers"/>
-        <field name="name">Publicador</field>
+        <field name="name">Carpetas</field>
         <field name="code">publisher</field>
-        <field name="description">Carpetas de productos preparadas en Madre para publicar en retailers.</field>
-        <field name="badge">Nuevo</field>
-        <field name="status">available</field>
+        <field name="description">Grupos de productos para publicar.</field>
         <field name="sequence">30</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_publisher_folders</field>
-        <field name="active">True</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_retailers_publish" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_retailers"/>
+        <field name="name">Publicar</field>
+        <field name="code">publish</field>
+        <field name="description">Envía una carpeta a los marketplaces.</field>
+        <field name="sequence">35</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_publisher_execute</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_retailers_tracking" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_retailers"/>
+        <field name="name">Seguimiento</field>
+        <field name="code">tracking</field>
+        <field name="description">Cómo va cada tanda publicada.</field>
+        <field name="sequence">40</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_publisher_tracking</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_administracion_clients" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_administracion"/>
+        <field name="name">Clientes</field>
+        <field name="code">clients</field>
+        <field name="description">Altas y problemas fiscales.</field>
+        <field name="sequence">10</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_clients</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_administracion_arca_billing" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_administracion"/>
+        <field name="name">Comprobantes</field>
+        <field name="code">arca_billing</field>
+        <field name="description">Comprobantes sincronizados con Xubio.</field>
+        <field name="sequence">20</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_arca_billing</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_administracion_xubio_facturacion" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_administracion"/>
+        <field name="name">Facturación</field>
+        <field name="code">xubio_facturacion</field>
+        <field name="description">Creación de facturas.</field>
+        <field name="sequence">25</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_xubio_facturacion</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_administracion_notas_credito" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_administracion"/>
+        <field name="name">Notas de crédito</field>
+        <field name="code">notas_credito</field>
+        <field name="description">Emisión de notas de crédito.</field>
+        <field name="sequence">28</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_xubio_notas_credito</field>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="panel_section_administracion_xubio" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_administracion"/>
+        <field name="name">Xubio</field>
+        <field name="code">xubio</field>
+        <field name="description">Clientes y comprobantes conectados a Xubio.</field>
+        <field name="sequence">30</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_administracion_xubio</field>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="panel_section_retailers_fravega" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_retailers"/>
         <field name="name">Fravega</field>
         <field name="code">fravega</field>
-        <field name="description">Productos publicados, imports y estados de Fravega.</field>
-        <field name="badge">Activo</field>
-        <field name="status">available</field>
-        <field name="sequence">20</field>
         <field name="action_xmlid">lqa_admin_panel.action_lqa_retailers_fravega</field>
-        <field name="active">False</field>
+        <field name="active" eval="False"/>
     </record>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_mercadolibre_placeholder')]"/>
-        <value
-            eval="{
-                'name': 'Catalogo',
-                'code': 'catalog',
-                'description': 'Productos MercadoLibre con rendimiento, ventas, visitas, stock y facturacion.',
-                'badge': 'Activo',
-                'status': 'available',
-                'action_xmlid': 'lqa_admin_panel.action_lqa_mercadolibre_catalog',
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_automeli_catalog')]"/>
-        <value
-            eval="{
-                'description': 'Snapshots de productos Automeli con costos, stock y estado de publicaciones.',
-                'badge': 'Activo',
-                'status': 'available',
-                'action_xmlid': 'lqa_admin_panel.action_lqa_automeli_catalog_api',
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_mercadolibre_promotions')]"/>
-        <value
-            eval="{
-                'description': 'Promociones, catalogos y ordenes con aporte ML desde la central CPE.',
-                'badge': 'Nuevo',
-                'status': 'available',
-                'action_xmlid': 'lqa_admin_panel.action_lqa_mercadolibre_promotions',
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.module" name="write">
-        <value eval="[ref('panel_module_retailers')]"/>
-        <value
-            eval="{
-                'description': 'Marketplaces retail con productos, imports, status y ordenes por canal.',
-                'dashboard_action_xmlid': 'lqa_admin_panel.action_lqa_retailers_dashboard',
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_retailers_orders')]"/>
-        <value
-            eval="{
-                'description': 'Ordenes de Fravega, Megatone y OnCity por periodo o rango custom.',
-                'badge': 'Nuevo',
-                'status': 'available',
-                'action_xmlid': 'lqa_admin_panel.action_lqa_retailers_orders',
-                'active': True,
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_retailers_marketplaces')]"/>
-        <value
-            eval="{
-                'description': 'Google Merchant, Fravega, OnCity y Megatone con productos, imports y status.',
-                'badge': '4 canales',
-                'status': 'available',
-                'action_xmlid': 'lqa_admin_panel.action_lqa_retailers_marketplaces',
-                'active': True,
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_retailers_publisher')]"/>
-        <value
-            eval="{
-                'description': 'Carpetas de productos preparadas en Madre para publicar en retailers.',
-                'badge': 'Nuevo',
-                'status': 'available',
-                'sequence': 30,
-                'action_xmlid': 'lqa_admin_panel.action_lqa_retailers_publisher_folders',
-                'active': True,
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_administracion_clients')]"/>
-        <value
-            eval="{
-                'description': 'Clientes con issues fiscales, alta por TLQV y consumidor final con DNI.',
-                'badge': 'Xubio',
-                'status': 'available',
-                'sequence': 10,
-                'action_xmlid': 'lqa_admin_panel.action_lqa_administracion_clients',
-                'active': True,
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_administracion_arca_billing')]"/>
-        <value
-            eval="{
-                'name': 'Comprobantes',
-                'description': 'Consulta y auditoria de comprobantes sincronizados con Xubio.',
-                'badge': 'Xubio',
-                'status': 'available',
-                'sequence': 20,
-                'action_xmlid': 'lqa_admin_panel.action_lqa_administracion_arca_billing',
-                'active': True,
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_administracion_xubio')]"/>
-        <value
-            eval="{
-                'description': 'Clientes y comprobantes contables conectados a Xubio.',
-                'badge': '3 secciones',
-                'status': 'available',
-                'sequence': 30,
-                'action_xmlid': 'lqa_admin_panel.action_lqa_administracion_xubio',
-                'active': True,
-            }"
-        />
-    </function>
-
-    <function model="lqa.panel.section" name="write">
-        <value eval="[ref('panel_section_administracion_xubio_facturacion')]"/>
-        <value
-            eval="{
-                'description': 'Creacion de facturas conectada a Xubio.',
-                'badge': 'Xubio',
-                'status': 'available',
-                'sequence': 25,
-                'action_xmlid': 'lqa_admin_panel.action_lqa_administracion_xubio_facturacion',
-                'active': True,
-            }"
-        />
-    </function>
 </odoo>

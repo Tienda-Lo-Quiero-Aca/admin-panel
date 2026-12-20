@@ -1,4 +1,4 @@
-// Dashboard inicial. --c es el color de cada tarjeta y --size el alto de cada
+// Dashboard inicial y tableros de area. --c es el color de cada tarjeta y --size el alto de cada
 // barra; lo segundo lo pone la pantalla. Sin min()/max(): libsass los rompe.
 
 $hm-ink: #16192c;
@@ -7,6 +7,8 @@ $hm-accent: #4450c9;
 $hm-accent-dark: #343fae;
 $hm-tint: #eef0fd;
 $hm-border: #e6e8f2;
+// Las marcas de fondo blanco se recortan con un borde fino.
+$hm-logo-edge: 0 0 0 1px rgba(22, 25, 44, 0.08);
 $hm-ease: cubic-bezier(0.22, 1, 0.36, 1);
 $hm-shadow: 0 1px 2px rgba(22, 25, 44, 0.04), 0 10px 30px rgba(22, 25, 44, 0.05);
 
@@ -30,8 +32,7 @@ $hm-shadow: 0 1px 2px rgba(22, 25, 44, 0.04), 0 10px 30px rgba(22, 25, 44, 0.05)
 }
 
 .o_lqa_dashboard.is-root-dashboard {
-    padding: 44px 32px 64px;
-    background: #f6f7fc;
+    padding-top: 44px;
 }
 
 // En el inicio no hay menu lateral: la pantalla ocupa todo el ancho.
@@ -161,6 +162,13 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
         transition: background-color 0.15s ease, color 0.15s ease;
     }
 
+    img {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        box-shadow: $hm-logo-edge;
+    }
+
     strong,
     small {
         display: block;
@@ -213,8 +221,9 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     nav {
         display: flex;
         flex: 1;
+        align-items: center;
         flex-wrap: wrap;
-        gap: 4px;
+        gap: 8px;
     }
 
     nav button,
@@ -229,6 +238,29 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
         &:hover {
             background: #e9ebf7;
             color: $hm-ink;
+        }
+    }
+
+    nav button.is-logo {
+        min-height: 0;
+        padding: 0;
+        border-radius: 9px;
+        box-shadow: $hm-logo-edge;
+        transition: box-shadow 0.2s ease, transform 0.2s $hm-ease;
+
+        &:hover {
+            box-shadow: $hm-logo-edge, 0 6px 16px rgba(22, 25, 44, 0.16);
+            transform: translateY(-1px);
+        }
+
+        &:active {
+            transform: scale(0.97);
+        }
+
+        img {
+            display: block;
+            height: 32px;
+            border-radius: 9px;
         }
     }
 
@@ -351,6 +383,14 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
         background: var(--c);
         opacity: 0.13;
     }
+}
+
+.o_lqa_home__logo {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: 12px;
+    box-shadow: $hm-logo-edge;
 }
 
 .o_lqa_home__data {
@@ -533,15 +573,231 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     }
 }
 
+// ------------------------------------------------------------ tablero de area
+
+.o_lqa_home .o_lqa_area__back {
+    padding: 4px 0;
+    margin-bottom: 10px;
+    color: $hm-accent-dark;
+    font-weight: 600;
+
+    i {
+        margin-right: 6px;
+        font-size: 17px;
+    }
+}
+
+.o_lqa_area .o_lqa_home__header {
+    > img {
+        width: 60px;
+        height: 60px;
+        border-radius: 18px;
+        box-shadow: $hm-logo-edge;
+    }
+
+    p {
+        margin-top: 4px;
+    }
+}
+
+.o_lqa_area__modules {
+    margin-top: 28px;
+    // Los bloques son de alto distinto: en columnas no dejan huecos.
+    columns: 2;
+    column-gap: 18px;
+    animation: o_lqa_home_in 0.5s $hm-ease both;
+}
+
+.o_lqa_area__module {
+    --c: #{$hm-accent};
+    margin-bottom: 18px;
+    padding: 20px 12px 12px;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: $hm-shadow;
+    break-inside: avoid;
+
+    &.is-actualizador {
+        --c: #14a38b;
+    }
+
+    &.is-automeli {
+        --c: #8b4fe0;
+    }
+
+    &.is-retailers {
+        --c: #2b7fd6;
+    }
+
+    > header {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 0 10px 14px;
+
+        .o_lqa_home__logo,
+        .o_lqa_home__icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            font-size: 18px;
+        }
+
+        h2 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            line-height: 1.3;
+        }
+
+        p {
+            color: $hm-muted;
+            font-size: 13px;
+        }
+    }
+
+    > button {
+        display: flex;
+        width: 100%;
+        min-height: 60px;
+        align-items: center;
+        gap: 13px;
+        padding: 9px 10px;
+        border-radius: 14px;
+        transition: background-color 0.15s ease, transform 0.12s ease-out;
+
+        &:hover {
+            background: #f4f5fb;
+
+            > .fa-angle-right {
+                color: $hm-accent-dark;
+                transform: translateX(2px);
+            }
+        }
+
+        &:active {
+            transform: scale(0.985);
+        }
+
+        > .fa-angle-right {
+            color: #a9afc6;
+            font-size: 18px;
+            transition: color 0.15s ease, transform 0.15s ease;
+        }
+    }
+}
+
+.o_lqa_area__text {
+    min-width: 0;
+    flex: 1;
+
+    strong,
+    small {
+        display: block;
+        line-height: 1.35;
+    }
+
+    strong {
+        font-size: 14.5px;
+        font-weight: 640;
+    }
+
+    small {
+        color: $hm-muted;
+        font-size: 12.5px;
+    }
+}
+
+.o_lqa_area__metric {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+
+    strong,
+    small {
+        display: block;
+        line-height: 1.25;
+    }
+
+    strong {
+        font-size: 18px;
+        font-weight: 720;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.025em;
+    }
+
+    small {
+        color: $hm-muted;
+        font-size: 11.5px;
+    }
+}
+
+.o_lqa_area__spark {
+    display: flex;
+    height: 28px;
+    align-items: flex-end;
+    gap: 3px;
+
+    i {
+        width: 5px;
+        height: calc(100% * var(--size));
+        min-height: 2px;
+        border-radius: 2px 2px 1px 1px;
+        background: var(--c);
+        opacity: 0.28;
+
+        &:last-child {
+            opacity: 1;
+        }
+    }
+}
+
+// Un solo modulo: sus secciones pasan a ser tarjetas.
+.o_lqa_area__modules.is-single {
+    columns: auto;
+
+    .o_lqa_area__module {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 16px;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .o_lqa_area__module > button {
+        min-height: 96px;
+        padding: 18px;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: $hm-shadow;
+    }
+}
+
+@media (max-width: 1180px) {
+    .o_lqa_area__modules {
+        columns: auto;
+    }
+}
+
 @media (max-width: 1080px) {
     .o_lqa_home__grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
+// Con el menu lateral oculto, su boton ocupa la esquina.
+@media (max-width: 991px) {
+    .o_lqa_home .o_lqa_area__back {
+        margin-left: 44px;
+    }
+}
+
 @media (max-width: 575px) {
     .o_lqa_dashboard.is-root-dashboard {
-        padding: 24px 16px 40px;
+        padding-top: 24px;
     }
 
     .o_lqa_home__header {
@@ -571,7 +827,19 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     .o_lqa_home__areahead nav {
         order: 1;
         flex-basis: 100%;
-        margin-left: -12px;
+        gap: 6px;
+
+        button:not(.is-logo) {
+            padding: 0 8px;
+
+            &:first-child {
+                margin-left: -8px;
+            }
+        }
+
+        button.is-logo img {
+            height: 29px;
+        }
     }
 
     .o_lqa_home__areahead h2 {
@@ -580,6 +848,10 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
 
     .o_lqa_home__grid {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .o_lqa_area__spark {
+        display: none;
     }
 
     .o_lqa_home__tile {
@@ -613,6 +885,7 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
 
 @media (prefers-reduced-motion: reduce) {
     .o_lqa_home__area,
+    .o_lqa_area__modules,
     .o_lqa_home__bars i,
     .o_lqa_home__skeleton {
         animation: none;

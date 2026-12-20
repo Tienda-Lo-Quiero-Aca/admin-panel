@@ -11,9 +11,7 @@ class LqaDashboardService(models.AbstractModel):
     AREA_DEFINITIONS = {
         "comercial": {
             "name": "Comercial",
-            "description": (
-                "Operacion comercial: MercadoLibre, Actualizador, Automeli y canales Retailers."
-            ),
+            "description": "Mercado Libre, Automeli y los canales retail.",
             "module_codes": ("mercadolibre", "actualizador", "automeli", "retailers"),
             "action_xmlid": "lqa_admin_panel.action_lqa_comercial_dashboard",
             "menu_xmlid": "lqa_admin_panel.menu_lqa_comercial",
@@ -93,7 +91,6 @@ class LqaDashboardService(models.AbstractModel):
             "description": module.description or "",
             "sequence": module.sequence,
             "action_id": action_id,
-            "metrics": self._module_metrics(module.code),
         }
         if include_sections:
             data["sections"] = [
@@ -102,8 +99,6 @@ class LqaDashboardService(models.AbstractModel):
                     "name": section.name,
                     "code": section.code,
                     "description": section.description or "",
-                    "badge": section.badge or "",
-                    "status": section.status,
                     "action_id": self._action_id_from_xmlid(section.action_xmlid),
                 }
                 for section in module.section_ids.filtered("active").sorted("sequence")
@@ -147,47 +142,6 @@ class LqaDashboardService(models.AbstractModel):
             if module_code in values.get("module_codes", ()):
                 return code
         return False
-
-    def _module_metrics(self, code):
-        if code == "automeli":
-            catalog_model = self.env["lqa.automeli.catalog.item"].sudo()
-            return [
-                {
-                    "label": "Items catalogo",
-                    "value": catalog_model.search_count([("active", "=", True)]),
-                },
-                {
-                    "label": "Listos",
-                    "value": catalog_model.search_count([("status", "=", "ready")]),
-                },
-                {
-                    "label": "Con error",
-                    "value": catalog_model.search_count([("status", "=", "error")]),
-                },
-            ]
-        if code == "mercadolibre":
-            return [
-                {"label": "Seccion", "value": "Catalogo"},
-                {"label": "API", "value": "Conectada"},
-            ]
-        if code == "actualizador":
-            return [
-                {"label": "Origen", "value": "Clasicas"},
-                {"label": "Destino", "value": "Premium"},
-            ]
-        if code == "retailers":
-            return [
-                {"label": "Marketplaces", "value": 4},
-                {"label": "Orders", "value": "24/48/72h"},
-                {"label": "Imports", "value": "Manual"},
-            ]
-        if code == "administracion":
-            return [
-                {"label": "Clientes", "value": "Issues CUIT"},
-                {"label": "Altas", "value": "TLQV / DNI"},
-                {"label": "Comprobantes", "value": "Xubio"},
-            ]
-        return []
 
     def _action_id_from_xmlid(self, xmlid):
         if not xmlid:

@@ -32,6 +32,7 @@ class LqaHomeSummaryService(models.AbstractModel):
     DAYS = 7
     CACHE_SECONDS = 120
     REQUEST_TIMEOUT = 10
+    RETRY_PAUSE = 0.5
     DEADLINE = 12
     WORKERS = 8
     ORDERS_PAGE = 200
@@ -116,7 +117,7 @@ class LqaHomeSummaryService(models.AbstractModel):
             executor.shutdown(wait=False, cancel_futures=True)
         return metrics
 
-    def _request(self, method, url, headers, params=None, payload=None):
+    def _request(self, method, url, headers, params=None, payload=None, retry=True):
         try:
             response = requests.request(
                 method,
@@ -130,6 +131,10 @@ class LqaHomeSummaryService(models.AbstractModel):
             return response.json()
         except requests.RequestException as error:
             log_http_failure(method, url, error=error)
+            # Todas son consultas: un corte de un instante se reintenta una vez.
+            if retry and isinstance(error, requests.ConnectionError):
+                time.sleep(self.RETRY_PAUSE)
+                return self._request(method, url, headers, params, payload, retry=False)
             raise
 
     # ------------------------------------------------------------ contadores

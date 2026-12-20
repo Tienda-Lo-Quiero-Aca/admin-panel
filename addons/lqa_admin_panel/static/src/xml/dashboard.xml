@@ -2,124 +2,23 @@
 <templates xml:space="preserve">
     <t t-name="lqa_admin_panel.Dashboard">
         <div t-att-class="'o_lqa_dashboard ' + (isRootDashboard ? 'is-root-dashboard' : '')">
-            <header t-if="!isRootDashboard" class="o_lqa_dashboard__header">
-                <div>
-                    <p class="o_lqa_dashboard__eyebrow">
-                        <t t-esc="dashboardEyebrow"/>
-                    </p>
-                    <h1 t-esc="dashboardTitle"/>
-                    <p class="o_lqa_dashboard__subtitle" t-esc="dashboardSubtitle"/>
-                </div>
-            </header>
-
             <div class="o_lqa_dashboard__loading" t-if="state.loading">
                 <span class="o_lqa_inline_spinner" aria-hidden="true"/>
                 <strong>Cargando panel</strong>
             </div>
 
-            <t t-else="">
-                <t t-if="isRootDashboard">
-                    <LqaHome
-                        areas="state.areas"
-                        modules="state.modules"
-                        favorites="state.favorites"
-                        favoriteIcon.bind="favoriteIcon"
-                        openArea.bind="openArea"
-                        openModule.bind="openModule"
-                        openSection.bind="openSection"
-                        openFavorite.bind="openFavorite"
-                    />
-                </t>
-
-                <t t-if="showsModules">
-                    <nav class="o_lqa_module_nav" t-if="state.modules.length > 1">
-                        <a
-                            t-foreach="state.modules"
-                            t-as="module"
-                            t-key="module.code"
-                            t-attf-href="#lqa-module-{{module.code}}"
-                            t-esc="module.name"
-                        />
-                    </nav>
-
-                    <div class="o_lqa_dashboard__grid">
-                        <section
-                            class="o_lqa_module"
-                            t-foreach="state.modules"
-                            t-as="module"
-                            t-key="module.code"
-                            t-attf-id="lqa-module-{{module.code}}"
-                        >
-                            <div class="o_lqa_module__head">
-                                <img
-                                    t-if="moduleLogo(module)"
-                                    class="o_lqa_module__logo"
-                                    t-att-src="moduleLogo(module)"
-                                    t-att-alt="module.name"
-                                />
-                                <span t-else="" class="o_lqa_module__icon">
-                                    <i t-att-class="moduleIcon(module)"/>
-                                </span>
-
-                                <div class="o_lqa_module__heading">
-                                    <h2 t-esc="module.name"/>
-                                    <p
-                                        class="o_lqa_module__description"
-                                        t-esc="module.description"
-                                    />
-                                    <div class="o_lqa_metrics" t-if="module.metrics.length">
-                                        <span
-                                            class="o_lqa_metric"
-                                            t-foreach="module.metrics"
-                                            t-as="metric"
-                                            t-key="metric.label"
-                                        >
-                                            <strong t-esc="metric.value"/>
-                                            <t t-esc="metric.label"/>
-                                        </span>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="o_lqa_module__open"
-                                    t-if="module.action_id"
-                                    t-on-click="() => this.openModule(module)"
-                                >
-                                    Abrir modulo
-                                    <i class="fa fa-arrow-right"/>
-                                </button>
-                            </div>
-
-                            <div class="o_lqa_sections" t-if="module.sections.length">
-                                <button
-                                    type="button"
-                                    class="o_lqa_section"
-                                    t-foreach="module.sections"
-                                    t-as="section"
-                                    t-key="section.code"
-                                    t-on-click="() => this.openSection(section)"
-                                >
-                                    <span
-                                        t-att-class="'o_lqa_section__state is-' + section.status"
-                                    />
-                                    <span class="o_lqa_section__text">
-                                        <span class="o_lqa_section__name">
-                                            <strong t-esc="section.name"/>
-                                            <small
-                                                t-if="section.badge"
-                                                t-att-class="sectionBadgeClass(section)"
-                                                t-esc="section.badge"
-                                            />
-                                        </span>
-                                        <p t-esc="section.description"/>
-                                    </span>
-                                    <i class="fa fa-arrow-right"/>
-                                </button>
-                            </div>
-                        </section>
-                    </div>
-                </t>
-            </t>
+            <LqaHome
+                t-elif="isRootDashboard"
+                areas="state.areas"
+                modules="state.modules"
+                favorites="state.favorites"
+                favoriteIcon.bind="favoriteIcon"
+                openArea.bind="openArea"
+                openModule.bind="openModule"
+                openSection.bind="openSection"
+                openFavorite.bind="openFavorite"
+            />
+            <LqaArea t-else="" t-props="area" modules="state.modules" openSection.bind="openSection"/>
         </div>
     </t>
 </templates>

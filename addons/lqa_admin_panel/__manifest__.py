@@ -1,6 +1,6 @@
 {
     "name": "LQA Admin Panel",
-    "version": "18.0.1.0.156",
+    "version": "18.0.1.0.157",
     "category": "Sales",
     "summary": "Panel interno para areas operativas de Lo Quiero Aca",
     "author": "Lo Quiero Aca",
@@ -26,7 +26,9 @@
             "lqa_admin_panel/static/src/js/branding.js",
             "lqa_admin_panel/static/src/js/feedback.js",
             "lqa_admin_panel/static/src/js/navigation.js",
+            "lqa_admin_panel/static/src/js/home_summary.js",
             "lqa_admin_panel/static/src/js/home.js",
+            "lqa_admin_panel/static/src/js/area.js",
             "lqa_admin_panel/static/src/js/dashboard.js",
             "lqa_admin_panel/static/src/js/mercadolibre_catalog.js",
             "lqa_admin_panel/static/src/js/mercadolibre_selections.js",

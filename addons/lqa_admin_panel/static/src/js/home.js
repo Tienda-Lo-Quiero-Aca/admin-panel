@@ -2,11 +2,11 @@
 
 // Dashboard inicial: resumenes de los ultimos 7 dias y accesos a cada area.
 
-import { Component, onMounted, onWillUnmount, useState } from "@odoo/owl";
-import { browser } from "@web/core/browser/browser";
+import { Component, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 
-const REFRESH_MS = 5 * 60 * 1000;
+import { BRANDS_URL, brandLogo, brandMark, formatNumber, formatTime, useSummary } from "./home_summary";
+
 const ACTION = "lqa_admin_panel.action_lqa_";
 
 const TILES = [
@@ -14,7 +14,7 @@ const TILES = [
         code: "premium",
         area: "comercial",
         label: "Actualizaciones de premium",
-        icon: "fa fa-refresh",
+        logo: BRANDS_URL + "mercadolibre-mark.png",
         action: ACTION + "updater_audit",
         hero: true,
     },
@@ -22,21 +22,21 @@ const TILES = [
         code: "orders",
         area: "comercial",
         label: "Órdenes de Frávega",
-        icon: "fa fa-shopping-cart",
+        logo: BRANDS_URL + "fravega-mark.png",
         action: ACTION + "retailers_orders",
     },
     {
         code: "publications",
         area: "comercial",
         label: "Publicaciones nuevas en Frávega",
-        icon: "fa fa-cloud-upload",
+        logo: BRANDS_URL + "fravega-mark.png",
         action: ACTION + "retailers_publisher_tracking",
     },
     {
         code: "invoices",
         area: "administracion",
         label: "Facturas emitidas",
-        icon: "fa fa-file-text-o",
+        logo: BRANDS_URL + "xubio-mark.png",
         action: ACTION + "administracion_arca_billing",
         wide: true,
     },
@@ -50,10 +50,6 @@ const TILES = [
     },
 ];
 
-// Al volver al inicio se ven los ultimos numeros mientras llegan los nuevos.
-let lastSummary = null;
-
-const number = new Intl.NumberFormat("es-AR");
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 // Mediodia: el dia no se corre por el huso horario de la computadora.
 const asDate = (day) => new Date(day + "T12:00:00");
@@ -72,43 +68,9 @@ export class LqaHome extends Component {
     };
 
     setup() {
-        this.orm = useService("orm");
         this.action = useService("action");
-        this.state = useState({
-            summary: lastSummary,
-            loading: false,
-            error: "",
-            hover: { code: "", index: -1 },
-        });
-        onMounted(() => {
-            this.load();
-            this.timer = browser.setInterval(() => {
-                if (!document.hidden) {
-                    this.load();
-                }
-            }, REFRESH_MS);
-        });
-        onWillUnmount(() => browser.clearInterval(this.timer));
-    }
-
-    async load(force = false) {
-        if (this.state.loading) {
-            return;
-        }
-        this.state.loading = true;
-        this.state.error = "";
-        try {
-            lastSummary = await this.orm.silent.call(
-                "lqa.home.summary.service",
-                "get_summary",
-                [force]
-            );
-            this.state.summary = lastSummary;
-        } catch (error) {
-            this.state.error = error?.data?.message || "No se pudieron cargar los resúmenes.";
-        } finally {
-            this.state.loading = false;
-        }
+        this.summary = useSummary();
+        this.hover = useState({ code: "", index: -1 });
     }
 
     // ------------------------------------------------------------ encabezado
@@ -131,18 +93,6 @@ export class LqaHome extends Component {
         );
     }
 
-    get updatedAt() {
-        const at = this.state.summary?.generated_at;
-        return at
-            ? "Actualizado " +
-                  new Date(at).toLocaleTimeString("es-AR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: false,
-                  })
-            : "";
-    }
-
     // ------------------------------------------------------------ areas
 
     get workAreas() {
@@ -151,6 +101,10 @@ export class LqaHome extends Component {
 
     get settingsArea() {
         return this.props.areas.find((area) => !area.module_count);
+    }
+
+    favoriteMark(favorite) {
+        return favorite.full_path.split(" / ").map(brandMark).find(Boolean) || "";
     }
 
     // Con un solo modulo, los accesos utiles son sus secciones.
@@ -162,12 +116,14 @@ export class LqaHome extends Component {
             return modules[0].sections.map((section) => ({
                 key: section.code,
                 name: section.name,
+                logo: brandLogo(section.name),
                 open: () => this.props.openSection(section),
             }));
         }
         return modules.map((module) => ({
             key: module.code,
             name: module.name,
+            logo: brandLogo(module.name),
             open: () => this.props.openModule(module),
         }));
     }
@@ -179,21 +135,22 @@ export class LqaHome extends Component {
     }
 
     tile(tile) {
-        const metric = this.state.summary?.metrics[tile.code];
-        const error = metric?.error || (!metric && this.state.error) || "";
+        const metric = this.summary.data?.metrics[tile.code];
+        const error = metric?.error || (!metric && this.summary.error) || "";
         const values = metric?.values || [];
         const last = values.length - 1;
-        const hovered = this.state.hover.code === tile.code ? this.state.hover.index : -1;
+        const hovered = this.hover.code === tile.code ? this.hover.index : -1;
         const index = hovered in values ? hovered : last;
         const top = Math.max(...values, 1);
-        const days = this.state.summary?.days || [];
+        const days = this.summary.data?.days || [];
         return {
             ...tile,
             error,
             ready: values.length > 0,
-            value: values.length ? number.format(values[index]) : "",
+            value: values.length ? formatNumber(values[index]) : "",
             when: index === last ? "hoy" : this.dayName(days[index], "long"),
-            total: number.format(values.reduce((sum, value) => sum + value, 0)),
+            total: formatNumber(values.reduce((sum, value) => sum + value, 0)),
+            staleError: metric?.stale_error || "",
             note: metric && !error ? this.note(tile.code, metric) : "",
             bars: values.map((value, position) => ({
                 key: position,
@@ -203,7 +160,7 @@ export class LqaHome extends Component {
                 active: position === index,
             })),
             description: values
-                .map((value, position) => this.dayName(days[position], "long") + ": " + number.format(value))
+                .map((value, position) => this.dayName(days[position], "long") + ": " + formatNumber(value))
                 .join(", "),
         };
     }
@@ -217,6 +174,9 @@ export class LqaHome extends Component {
     }
 
     note(code, metric) {
+        if (metric.stale_at) {
+            return "Dato de las " + formatTime(metric.stale_at) + ": no se pudo actualizar";
+        }
         if (code === "premium" && metric.simulated) {
             return "Son simuladas: todavía no se envían a Mercado Libre";
         }
@@ -225,7 +185,7 @@ export class LqaHome extends Component {
         }
         if (code === "publications" && metric.last_run) {
             const { success, failed } = metric.last_run;
-            return "Última tanda: " + number.format(success) + " publicadas, " + number.format(failed) + " con error";
+            return "Última tanda: " + formatNumber(success) + " publicadas, " + formatNumber(failed) + " con error";
         }
         if (code === "invoices") {
             return "Según la fecha del comprobante en Xubio";
@@ -236,9 +196,9 @@ export class LqaHome extends Component {
     // El numero grande muestra el dia que se esta señalando en el grafico.
     onBarsMove(ev, code) {
         const box = ev.currentTarget.getBoundingClientRect();
-        const count = this.state.summary?.days.length || 1;
+        const count = this.summary.data?.days.length || 1;
         const index = Math.floor(((ev.clientX - box.left) / box.width) * count);
-        this.state.hover = { code, index: Math.min(Math.max(index, 0), count - 1) };
+        Object.assign(this.hover, { code, index: Math.min(Math.max(index, 0), count - 1) });
     }
 
     onBarsLeave(ev) {
@@ -246,7 +206,7 @@ export class LqaHome extends Component {
         if (ev.pointerType === "touch") {
             return;
         }
-        this.state.hover = { code: "", index: -1 };
+        this.hover.code = "";
     }
 
     openTile(tile) {
