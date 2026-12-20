@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.ClaudeHome">
+        <section class="o_lqa_home__area o_lqa_home_claude">
+            <header>
+                <img src="/lqa_admin_panel/static/src/img/brands/claude-mark.png" alt=""/>
+                <div>
+                    <h2>Claude</h2>
+                    <p role="status" t-esc="summary"/>
+                </div>
+                <button type="button" class="o_lqa_home_claude__open" t-on-click="open" t-esc="rows.length ? 'Ver todo' : 'Conectar Claude'"/>
+            </header>
+            <p t-if="sessions.error" class="o_lqa_home_claude__message" t-esc="sessions.error"/>
+            <p t-elif="sessions.loaded and !rows.length" class="o_lqa_home_claude__message">
+                Conectalo para consultar comprobantes, ver lotes y facturar desde el chat.
+            </p>
+            <ul t-elif="rows.length" aria-label="Sesiones abiertas de Claude">
+                <li t-foreach="rows" t-as="row" t-key="row.id">
+                    <span class="o_lqa_home_claude__avatar" aria-hidden="true" t-esc="initial(row)"/>
+                    <span class="o_lqa_home_claude__who">
+                        <strong><t t-esc="row.userName"/><t t-if="row.mine"> (vos)</t></strong>
+                        <small><t t-esc="row.client"/> · <t t-esc="lastUsed(row)"/></small>
+                    </span>
+                    <button type="button" t-att-aria-label="'Cortar la sesión de ' + row.userName" t-on-click="() => this.sessions.askRevoke(row)">Cortar</button>
+                </li>
+            </ul>
+        </section>
+    </t>
+
+    <t t-name="lqa_admin_panel.ClaudeConnections">
+        <div class="o_lqa_claude">
+            <header class="o_lqa_claude__head">
+                <img src="/lqa_admin_panel/static/src/img/brands/claude-mark.png" alt=""/>
+                <div>
+                    <h1>Claude</h1>
+                    <p>Consultá y facturá desde el chat, con tu usuario y tus permisos.</p>
+                </div>
+                <button type="button" class="o_lqa_claude__btn" t-att-disabled="state.loading" t-on-click="load">Actualizar</button>
+            </header>
+
+            <div t-if="state.error or sessions.error" class="o_lqa_claude__error" role="alert" t-esc="state.error or sessions.error"/>
+
+            <section t-if="sessions.url" class="o_lqa_claude__card o_lqa_claude__connect">
+                <h2 t-esc="sessions.active.length ? 'Conectar otro Claude' : 'Conectar Claude'"/>
+                <ol>
+                    <li>
+                        <span>Copiá esta dirección.</span>
+                        <div class="o_lqa_claude__url">
+                            <code t-esc="sessions.url"/>
+                            <button type="button" class="o_lqa_claude__btn" t-on-click="copyUrl">Copiar</button>
+                        </div>
+                    </li>
+                    <li>
+                        <span>En Claude, agregala como conector personalizado.</span>
+                        <a class="o_lqa_claude__btn is-main" t-att-href="connectorsUrl" target="_blank" rel="noopener noreferrer">Abrir Claude</a>
+                    </li>
+                    <li><span>Entrá con tu usuario del panel y tocá Autorizar.</span></li>
+                </ol>
+            </section>
+
+            <section class="o_lqa_claude__card">
+                <div class="o_lqa_claude__title">
+                    <h2>Pedidos</h2>
+                    <p>Lo que se simuló y se emitió desde Claude.</p>
+                </div>
+                <p t-if="!state.operations.length" class="o_lqa_claude__empty"
+                   t-esc="state.loading ? 'Cargando…' : 'Todavía no se simuló ni se emitió nada desde Claude.'"/>
+                <ul t-else="" class="o_lqa_claude__list">
+                    <li t-foreach="state.operations" t-as="row" t-key="row.id">
+                        <button type="button" class="o_lqa_claude__row" t-on-click="() => this.toggle(row)"
+                                t-att-aria-expanded="state.open === row.id ? 'true' : 'false'">
+                            <span class="o_lqa_claude__main">
+                                <strong t-esc="row.kindLabel"/>
+                                <small><t t-esc="count(row)"/> · <t t-esc="day(row.createdAt)"/><t t-if="sessions.isAdmin"> · <t t-esc="row.userName"/></t></small>
+                            </span>
+                            <span class="o_lqa_claude__amount" t-esc="row.amount ? money(row.amount) : ''"/>
+                            <span t-attf-class="o_lqa_claude__pill {{operationState(row)[1]}}" t-esc="operationState(row)[0]"/>
+                            <i t-attf-class="fa fa-angle-down {{state.open === row.id ? 'is-open' : ''}}"/>
+                        </button>
+                        <div t-if="state.open === row.id" class="o_lqa_claude__detail">
+                            <p t-if="row.message" t-esc="row.message"/>
+                            <div t-foreach="row.lines" t-as="line" t-key="line.tlqv" class="o_lqa_claude__line">
+                                <strong t-esc="line.tlqv"/>
+                                <span t-attf-class="o_lqa_claude__pill {{resultLabel(line)[1]}}" t-esc="resultLabel(line)[0]"/>
+                                <span class="o_lqa_claude__note"><t t-if="line.numero"><t t-esc="line.numero"/>. </t><t t-esc="line.motivo"/> <t t-esc="line.aviso"/></span>
+                                <span class="o_lqa_claude__amount" t-esc="amount(line)"/>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="o_lqa_claude__card">
+                <div class="o_lqa_claude__title">
+                    <h2>Conexiones</h2>
+                    <p t-esc="sessions.isAdmin ? 'Quién tiene Claude conectado.' : 'Dónde tenés Claude conectado.'"/>
+                    <button t-if="closed.length" type="button" class="o_lqa_claude__link" t-on-click="toggleClosed"
+                            t-esc="state.showClosed ? 'Ocultar cerradas' : 'Ver cerradas (' + closed.length + ')'"/>
+                </div>
+                <p t-if="!visibleConnections.length" class="o_lqa_claude__empty"
+                   t-esc="state.loading ? 'Cargando…' : 'No hay conexiones activas.'"/>
+                <ul t-else="" class="o_lqa_claude__list">
+                    <li t-foreach="visibleConnections" t-as="row" t-key="row.id" class="o_lqa_claude__row">
+                        <span class="o_lqa_claude__main">
+                            <strong><t t-esc="row.userName"/><t t-if="row.mine"> (vos)</t></strong>
+                            <small><t t-esc="row.client"/> · <t t-esc="lastUsed(row)"/></small>
+                        </span>
+                        <span t-attf-class="o_lqa_claude__pill {{row.state === 'active' ? 'is-ok' : 'is-soft'}}" t-esc="connectionState(row)"/>
+                        <button t-if="row.state === 'active'" type="button" class="o_lqa_claude__btn is-danger" t-on-click="() => this.sessions.askRevoke(row)">Cortar</button>
+                    </li>
+                </ul>
+            </section>
+        </div>
+    </t>
+</templates>

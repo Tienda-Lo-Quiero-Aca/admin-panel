@@ -10,6 +10,8 @@ import { useService } from "@web/core/utils/hooks";
 export const BRANDS_URL = "/lqa_admin_panel/static/src/img/brands/";
 // Como se llama cada marca en el menu -> su archivo. "-mark" es solo el simbolo.
 const BRANDS = { MercadoLibre: "mercadolibre", Automeli: "automeli", Xubio: "xubio" };
+// Claude solo tiene simbolo.
+const MARKS = { ...BRANDS, Claude: "claude" };
 const REFRESH_MS = 5 * 60 * 1000;
 
 // Al volver a una pantalla se ven los ultimos numeros mientras llegan los nuevos.
@@ -30,7 +32,7 @@ export function brandLogo(name) {
 }
 
 export function brandMark(name) {
-    return BRANDS[name] ? BRANDS_URL + BRANDS[name] + "-mark.png" : "";
+    return MARKS[name] ? BRANDS_URL + MARKS[name] + "-mark.png" : "";
 }
 
 // Si una fuente falla, sus numeros siguen siendo los ultimos de hoy.
@@ -55,6 +57,9 @@ export function useSummary() {
     const state = useState({
         data: lastSummary,
         loading: false,
+        // Cuantas veces se pidio. Para pedir otra cosa al mismo tiempo mira
+        // esto y no `loading`, que puede ir y volver entre dos dibujos.
+        requests: 0,
         error: "",
         get updatedAt() {
             return this.data ? "Actualizado " + formatTime(this.data.generated_at) : "";
@@ -67,6 +72,7 @@ export function useSummary() {
             return;
         }
         state.loading = true;
+        state.requests++;
         state.error = "";
         try {
             lastSummary = keepLastValues(

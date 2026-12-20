@@ -53,6 +53,8 @@ addons/lqa_admin_panel/
   controllers/
     main.py                salud, manifiesto, descargas (CSV, ZIP, XLSX, PDF)
     docs.py                /docs
+    mcp.py                 /mcp, lo que usa Claude
+    mcp_oauth.py           autorización de Claude (OAuth 2.1 con PKCE)
   models/                  servicios y modelos (ver abajo)
   data/                    procesos programados y branding
   security/                grupos y permisos de acceso
@@ -82,9 +84,10 @@ config/                    configuración de Odoo
 | `lqa.retailers.service` | `retailers_service.py` | Marketplaces, catálogo de Retailers y Órdenes |
 | `lqa.retailers.publisher.service` | `retailers_publisher_service.py` | Publicador |
 | `lqa.accounting.service` | `accounting_arca.py` | Administración |
+| `lqa.mcp.tools` | `mcp_tools.py` | Herramientas de Claude. Solo se puede llamar lo que está en `TOOLS`, y cada una delega en el servicio de Administración |
 | `lqa.user.management.service` | `user_management_service.py` | Usuarios y permisos |
 
-**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `updater_alerts` (la alerta global de fallas), `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `user_management`, `home` (dashboard inicial), `area` (tableros de área y módulo), `home_summary` (resúmenes, logos y formatos que comparten) y `dashboard` (elige cuál mostrar). Además, `navigation.js` (el menú lateral: los iconos, textos y tildes de cada ítem están en `ITEMS` y `LABELS`; la pestaña de la pantalla abierta copia el color de fondo de esa pantalla en `--lqa-page`), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
+**Pantallas** (`static/src/js/`): `mercadolibre_catalog`, `mercadolibre_selections`, `mercadolibre_deleter`, `mercadolibre_pricing`, `mercadolibre_promotions`, `mercadolibre_monitor`, `updater_variables`, `updater_audit`, `updater_alerts` (la alerta global de fallas), `automeli_catalog`, `automeli_selections`, `retailers`, `retailers_catalog`, `retailers_orders`, `retailers_publisher` (Carpetas), `retailers_publisher_execute` (Publicar), `retailers_publisher_tracking` (Seguimiento), `retailers_publisher_logs` (Logs), `accounting`, `claude_connections`, `user_management`, `home` (dashboard inicial), `area` (tableros de área y módulo), `home_summary` (resúmenes, logos y formatos que comparten) y `dashboard` (elige cuál mostrar). Además, `navigation.js` (el menú lateral: los iconos, textos y tildes de cada ítem están en `ITEMS` y `LABELS`; la pestaña de la pantalla abierta copia el color de fondo de esa pantalla en `--lqa-page`), `feedback.js` (avisos y diálogos de error) y `mercadolibre_pricing_notifications.js` (el aviso global de Pricing).
 
 ---
 
@@ -108,6 +111,8 @@ El panel no guarda el catálogo, las órdenes ni los comprobantes: los consulta 
 | `lqa.retailers.teams.notification` | Órdenes ya avisadas a Teams, para no repetirlas; se limpian a los 45 días. |
 | `lqa.accounting.tlqv.client.job` · `.line` | Lotes de alta de clientes. |
 | `lqa.accounting.invoice.creation.job` · `.invoice.batch` · `.nota.credito.batch` | Registros de facturación y notas de crédito pedidas desde el panel. |
+| `lqa.mcp.grant` · `.token` | Conexiones de Claude. De los tokens se guarda solo el hash. |
+| `lqa.mcp.operation` | Simulaciones y emisiones pedidas desde Claude, con el resultado por venta. |
 | `lqa.panel.module` · `.section` | Las tarjetas del dashboard inicial. |
 
 Los favoritos de cada usuario se guardan como parámetro de sistema (`lqa_admin_panel.favorite_menu_ids.user_<id>`).
@@ -223,6 +228,10 @@ Ajustes también tiene dos botones: mandar un aviso de prueba y mandar las órde
 | Clave interna Madre Contable | `accounting_madre_api_key` | `LQA_ACCOUNTING_MADRE_API_KEY`, `LQA_INTERNAL_API_KEY` | — |
 | Timeout Contable | `accounting_timeout_seconds` | — | 120 |
 
+**Claude.** `lqa_admin_panel.mcp_base_url` (parámetro de sistema, sin campo en Ajustes) es la dirección pública del panel: `https://admin.loquieroaca.com`. Es el emisor de OAuth y la audiencia de los tokens. Si cambia, hay que volver a conectar.
+
+**Cómo se evita emitir dos veces desde Claude.** Emitir exige el código de una simulación del mismo usuario y tipo, de menos de 30 minutos y sin usar. El código se marca como usado y se confirma en la base **antes** de llamar a Invoice API: si algo se corta, o si Odoo repite el pedido, ya no sirve. Lo que queda sin respuesta se marca como desconocido y frena esa venta 24 horas. Las herramientas que simulan, emiten o dan de alta van de a una (`pg_try_advisory_lock`), para dejar siempre un proceso web libre.
+
 ### Documentación
 
 | Variable | Para qué |
@@ -297,7 +306,13 @@ Cada push a `main` pasa primero por estas validaciones. Si alguna falla, no se d
 python3 -m unittest discover -s tests -v
 ```
 
-El addon no tiene una suite de tests de Odoo. La verificación de las pantallas se hace en el navegador después de cada deploy.
+El MCP de Claude tiene tests de Odoo en `addons/lqa_admin_panel/tests`, con Invoice API simulada. No corren en el push; necesitan una base local:
+
+```bash
+odoo -d prueba -i lqa_admin_panel --test-tags /lqa_admin_panel --stop-after-init
+```
+
+El resto del addon no tiene tests de Odoo. La verificación de las pantallas se hace en el navegador después de cada deploy.
 
 ---
 

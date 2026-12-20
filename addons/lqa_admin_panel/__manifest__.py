@@ -1,6 +1,6 @@
 {
     "name": "LQA Admin Panel",
-    "version": "18.0.1.0.159",
+    "version": "18.0.1.0.161",
     "category": "Sales",
     "summary": "Panel interno para areas operativas de Lo Quiero Aca",
     "author": "Lo Quiero Aca",
@@ -9,6 +9,8 @@
     "data": [
         "security/lqa_security.xml",
         "security/ir.model.access.csv",
+        "security/mcp_rules.xml",
+        "data/mcp_config.xml",
         "data/mercadolibre_pricing_cron.xml",
         "data/mercadolibre_selection_cron.xml",
         "data/mercadolibre_catalog_export_cron.xml",
@@ -19,6 +21,7 @@
         "views/automeli_catalog_views.xml",
         "views/res_config_settings_views.xml",
         "views/login_views.xml",
+        "views/mcp_oauth_templates.xml",
         "views/panel_data.xml",
     ],
     "assets": {
@@ -44,6 +47,7 @@
             "lqa_admin_panel/static/src/js/automeli_selections.js",
             "lqa_admin_panel/static/src/js/accounting.js",
             "lqa_admin_panel/static/src/js/retailers.js",
+            "lqa_admin_panel/static/src/js/claude_connections.js",
             "lqa_admin_panel/static/src/js/retailers_catalog.js",
             "lqa_admin_panel/static/src/js/retailers_publisher.js",
             "lqa_admin_panel/static/src/js/retailers_publisher_execute.js",
@@ -66,6 +70,7 @@
             "lqa_admin_panel/static/src/scss/automeli_selections.scss",
             "lqa_admin_panel/static/src/scss/accounting.scss",
             "lqa_admin_panel/static/src/scss/retailers.scss",
+            "lqa_admin_panel/static/src/scss/claude_connections.scss",
             "lqa_admin_panel/static/src/scss/retailers_catalog.scss",
             "lqa_admin_panel/static/src/scss/retailers_publisher.scss",
             "lqa_admin_panel/static/src/scss/retailers_publisher_execute.scss",
@@ -91,6 +96,7 @@
             "lqa_admin_panel/static/src/xml/automeli_selections.xml",
             "lqa_admin_panel/static/src/xml/accounting.xml",
             "lqa_admin_panel/static/src/xml/retailers.xml",
+            "lqa_admin_panel/static/src/xml/claude_connections.xml",
             "lqa_admin_panel/static/src/xml/retailers_catalog.xml",
             "lqa_admin_panel/static/src/xml/retailers_publisher.xml",
             "lqa_admin_panel/static/src/xml/retailers_publisher_execute.xml",

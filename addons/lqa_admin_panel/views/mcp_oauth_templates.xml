@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="mcp_oauth_layout" name="LQA MCP: marco">
+        <html lang="es">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title>Conectar Claude · Panel Lo Quiero Acá</title>
+                <style>
+                    * { box-sizing: border-box; }
+                    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+                           background: #f6f7fc; color: #16192c;
+                           font: 15px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+                    main { width: 100%; max-width: 420px; background: #fff; border: 1px solid #e6e8f2;
+                           border-radius: 16px; padding: 32px; }
+                    img { width: 150px; height: 60px; display: block; margin-left: -10px; }
+                    h1 { font-size: 21px; line-height: 1.3; margin: 20px 0 8px; }
+                    p { margin: 0 0 16px; color: #626a85; }
+                    ul { margin: 0 0 20px; padding: 0; list-style: none; border-top: 1px solid #e6e8f2; }
+                    li { padding: 11px 0; border-bottom: 1px solid #e6e8f2; }
+                    li span { display: block; color: #626a85; font-size: 13px; }
+                    li b { overflow-wrap: anywhere; }
+                    .row { display: flex; gap: 10px; }
+                    button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid #d9dcea;
+                             background: #fff; color: #16192c; font: inherit; font-weight: 600; cursor: pointer; }
+                    button.main { background: #4450c9; border-color: #4450c9; color: #fff; }
+                    button:focus-visible, a:focus-visible { outline: 3px solid #ff5757; outline-offset: 2px; }
+                    .warn { background: #fff1f1; border-radius: 12px; color: #8f1f2c; padding: 12px 14px; }
+                    .alt { margin: 18px 0 0; font-size: 13px; text-align: center; }
+                    a { color: #16192c; }
+                </style>
+            </head>
+            <body>
+                <main>
+                    <img src="/lqa_admin_panel/static/src/img/tienda-logo-navbar.png" alt="Lo Quiero Acá"/>
+                    <t t-out="0"/>
+                </main>
+            </body>
+        </html>
+    </template>
+
+    <template id="mcp_oauth_consent" name="LQA MCP: autorizar">
+        <t t-call="lqa_admin_panel.mcp_oauth_layout">
+            <h1><t t-out="client_name"/> quiere conectarse a Administración</h1>
+            <p>Va a trabajar con tu usuario y tus permisos. Lo que emita queda registrado a tu nombre.</p>
+            <ul>
+                <li><span>Entra con tu usuario</span><b t-out="user_name"/></li>
+                <li><span>Puede consultar</span><b>Comprobantes, lotes, ventas frenadas y clientes</b></li>
+                <li>
+                    <span>Puede emitir, después de mostrarte una simulación</span>
+                    <b>Facturas y entrega en el día<t t-if="can_credit_notes">, y notas de crédito</t></b>
+                </li>
+                <li><span>Vuelve a</span><b t-out="redirect_label"/></li>
+            </ul>
+            <p class="warn">En Claude, dejá en “preguntar siempre” las herramientas que dicen Emitir.</p>
+            <form method="post" action="/mcp/oauth/authorize">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <t t-foreach="params.items()" t-as="param">
+                    <input type="hidden" t-att-name="param[0]" t-att-value="param[1]"/>
+                </t>
+                <div class="row">
+                    <button type="submit" name="decision" value="deny">Cancelar</button>
+                    <button type="submit" name="decision" value="allow" class="main">Autorizar</button>
+                </div>
+            </form>
+            <p class="alt"><a t-att-href="switch_url">Entrar con otro usuario</a></p>
+        </t>
+    </template>
+
+    <template id="mcp_oauth_error" name="LQA MCP: error">
+        <t t-call="lqa_admin_panel.mcp_oauth_layout">
+            <h1>No se pudo conectar</h1>
+            <p t-out="message"/>
+        </t>
+    </template>
+</odoo>

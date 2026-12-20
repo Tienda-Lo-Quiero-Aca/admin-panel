@@ -41,6 +41,7 @@ const ITEMS = {
     administracion_arca_billing: ["file-text-o"],
     administracion_xubio_facturacion: ["calculator"],
     administracion_xubio_notas_credito: ["undo"],
+    administracion_claude: ["comments-o", "Facturar desde el chat"],
     config_modules: ["th-large", "Módulos del panel"],
     config_sections: ["list-ul", "Secciones del panel"],
     config_users: ["users", "Accesos y permisos"],

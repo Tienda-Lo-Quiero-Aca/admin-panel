@@ -49,3 +49,6 @@ access_lqa_accounting_nota_credito_batch_admin,lqa.accounting.nota.credito.batch
 access_lqa_accounting_licuadora_batch_user,lqa.accounting.licuadora.batch user,model_lqa_accounting_licuadora_batch,lqa_admin_panel.group_lqa_commercial_user,1,0,0,0
 access_lqa_accounting_licuadora_batch_admin,lqa.accounting.licuadora.batch admin,model_lqa_accounting_licuadora_batch,lqa_admin_panel.group_lqa_admin,1,1,1,1
 access_lqa_updater_variable_change_user,lqa.updater.variable.change user,model_lqa_updater_variable_change,lqa_admin_panel.group_lqa_commercial_user,1,0,0,0
+access_lqa_mcp_grant_user,lqa.mcp.grant user,model_lqa_mcp_grant,lqa_admin_panel.group_lqa_commercial_user,1,0,0,0
+access_lqa_mcp_operation_user,lqa.mcp.operation user,model_lqa_mcp_operation,lqa_admin_panel.group_lqa_commercial_user,1,0,0,0
+access_lqa_mcp_token_none,lqa.mcp.token nadie,model_lqa_mcp_token,base.group_system,0,0,0,0

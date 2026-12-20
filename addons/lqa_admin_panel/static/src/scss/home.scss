@@ -573,6 +573,143 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     }
 }
 
+// ------------------------------------------------------------ claude
+
+.o_lqa_home_claude {
+    padding: 20px;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: $hm-shadow;
+
+    header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+
+        img {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+        }
+
+        > div {
+            min-width: 0;
+            flex: 1;
+        }
+    }
+
+    h2 {
+        font-size: 20px;
+        font-weight: 720;
+        letter-spacing: -0.025em;
+        line-height: 1.25;
+    }
+
+    p,
+    small {
+        color: $hm-muted;
+        font-size: 13px;
+    }
+
+    .o_lqa_home_claude__open {
+        min-height: 38px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: $hm-tint;
+        color: $hm-accent-dark;
+        font-weight: 650;
+        transition: background-color 0.15s ease, transform 0.12s ease-out;
+
+        &:hover {
+            background: #e1e4fb;
+        }
+
+        &:active {
+            transform: scale(0.97);
+        }
+    }
+
+    ul {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 10px;
+        margin: 18px 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 16px;
+        background: #f6f7fc;
+
+        button {
+            min-height: 34px;
+            padding: 0 12px;
+            border-radius: 999px;
+            color: #b0232f;
+            font-size: 13px;
+            font-weight: 650;
+
+            &:hover {
+                background: #fdeaec;
+            }
+        }
+    }
+}
+
+.o_lqa_home .o_lqa_home_claude__message {
+    margin-top: 14px;
+}
+
+.o_lqa_home_claude__avatar {
+    position: relative;
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: $hm-logo-edge;
+    font-weight: 700;
+
+    // Sesion abierta.
+    &::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 11px;
+        height: 11px;
+        border: 2px solid #f6f7fc;
+        border-radius: 50%;
+        background: #1c9a60;
+    }
+}
+
+.o_lqa_home_claude__who {
+    min-width: 0;
+    flex: 1;
+
+    strong,
+    small {
+        display: block;
+        overflow: hidden;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    strong {
+        font-weight: 650;
+    }
+}
+
 // ------------------------------------------------------------ tablero de area
 
 .o_lqa_home .o_lqa_area__back {
@@ -847,6 +984,10 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     }
 
     .o_lqa_home__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .o_lqa_home_claude ul {
         grid-template-columns: minmax(0, 1fr);
     }
 

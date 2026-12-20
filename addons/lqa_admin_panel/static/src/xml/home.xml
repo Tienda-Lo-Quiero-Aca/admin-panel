@@ -119,6 +119,8 @@
                     </button>
                 </div>
             </section>
+
+            <LqaClaudeHome t-if="showClaude" requests="summary.requests"/>
         </div>
     </t>
 

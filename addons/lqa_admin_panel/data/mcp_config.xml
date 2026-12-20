@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo noupdate="1">
+    <!-- Fija y no deducida del pedido: es el emisor de OAuth y la audiencia de
+         los tokens, y no puede depender de un header que manda el cliente. -->
+    <record id="param_mcp_base_url" model="ir.config_parameter">
+        <field name="key">lqa_admin_panel.mcp_base_url</field>
+        <field name="value">https://admin.loquieroaca.com</field>
+    </record>
+</odoo>

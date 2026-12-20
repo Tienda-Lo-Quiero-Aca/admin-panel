@@ -31,6 +31,10 @@ El panel casi no expone una API: es una interfaz sobre otros servicios. Las pant
 | `/lqa_admin_panel/mercadolibre/selections/<id>/csv` | GET | Sesión | El CSV de una carpeta de Selecciones, en streaming. `?columns=` elige columnas, separadas por coma. |
 | `/lqa_admin_panel/mercadolibre/catalog/exports/<id>/zip` | GET | Sesión, solo el dueño o un administrador | El ZIP de una exportación del catálogo terminada. 404 si no terminó o venció. |
 | `/lqa_admin_panel/mercadolibre/pricing/imports/<id>/xlsx` | GET | Sesión, solo el dueño o un administrador | El Excel consolidado de un Pricing por selección. 404 si no está generado. |
+| `/mcp` | POST | Token de Claude | Herramientas de Administración para Claude (MCP, Streamable HTTP, sin sesión). La cookie del panel no sirve. |
+| `/mcp/oauth/authorize` | GET, POST | Sesión del panel | Pantalla para autorizar a Claude. Solo acepta clientes de `claude.ai` y vuelve a Claude o a Claude Code en la misma computadora. |
+| `/mcp/oauth/token` | POST | Código con PKCE, o token de renovación | Tokens de acceso (1 hora) y de renovación (30 días, un solo uso). |
+| `/.well-known/oauth-protected-resource` · `/.well-known/oauth-authorization-server` | GET | Pública | Con qué Claude descubre lo anterior. |
 
 Además, las pantallas llaman a los métodos de los servicios del panel por el canal JSON-RPC de Odoo (`/web/dataset/call_kw`). Cada método verifica el permiso del usuario antes de hacer nada; la lista de servicios está en [Arquitectura y configuración](tecnico.md#dónde-está-cada-cosa).
 

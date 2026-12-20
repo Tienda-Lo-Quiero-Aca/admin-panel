@@ -32,6 +32,8 @@ El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli 
 
 Los números se actualizan solos cada 5 minutos, o al tocar el botón ↻. Si un servicio falla, su tarjeta sigue mostrando el último dato y aclara de qué hora es; si todavía no había ninguno, dice "Sin datos".
 
+Abajo, **Claude** muestra las sesiones abiertas (hasta seis, las más recientes primero) y permite cortarlas. Cada uno ve las suyas; un administrador, las de todos.
+
 **Tablero de Comercial.** Todas las secciones del área agrupadas por módulo, con lo que hace cada una. Auditoría, Orders y Seguimiento muestran además su número de hoy y los últimos 7 días. MercadoLibre y Automeli tienen el mismo tablero, solo con sus secciones.
 
 - **Contraer el menú.** El botón « del pie lo reduce a una columna de íconos, para ganar ancho. Se recuerda en ese navegador.
@@ -283,6 +285,7 @@ Facturación de las ventas (TLQV) en Xubio. El panel no factura por su cuenta: l
 | [Comprobantes](#comprobantes) | Consultar, exportar y respaldar en PDF lo que hay en Xubio. |
 | [Facturación](#facturación) | Emitir facturas, de a una o en lote, y ver por qué no salieron. |
 | [Notas de crédito](#notas-de-crédito) | Anular facturas emitidas. |
+| [Claude](#claude) | Consultar y facturar desde el chat de Claude. |
 
 ### Clientes
 
@@ -325,6 +328,28 @@ Anula facturas ya emitidas. **Solo administradores del panel.**
 
 > **El orden importa.** La nota sale **sin CAE**, y el CAE se pide a mano en Xubio. Para corregir una factura: **nota de crédito → pedir el CAE → recién ahí editar la ficha del cliente → facturar de nuevo**. Si editás la ficha antes de pedir el CAE, AFIP rechaza la nota.
 
+### Claude
+
+Conecta Claude con Administración. Cada persona entra con su usuario del panel y Claude trabaja con esos mismos permisos: lo que emite queda a su nombre.
+
+**Para conectarlo:** copiá la dirección que muestra la pantalla, agregala en Claude como conector personalizado, entrá con tu usuario y tocá **Autorizar**.
+
+| Qué se le puede pedir | Detalle |
+|---|---|
+| Consultar | Resumen del día y del mes, comprobantes, situación de una venta, ventas frenadas y su motivo, lotes, clientes con problemas. |
+| Facturar | De a una o en lote, hasta 200 ventas. La factura queda en Xubio sin CAE. |
+| Entrega en el día | Factura, CAE y envío al comprador. **No se deshace.** |
+| Notas de crédito | Simularlas, cualquiera. Emitirlas, solo administradores. **No se deshace.** |
+| Otros | PDF de una factura, alta de clientes y alta de un consumidor final. |
+
+**Emitir va en dos pasos.** Claude primero simula y muestra qué ventas salen y cuáles no. Recién después puede emitir, y solo ventas que salieron listas en esa simulación. El panel lo controla: la simulación vence a los 30 minutos y sirve una sola vez.
+
+> El panel garantiza que hubo una simulación, pero no puede saber si la persona la leyó. En Claude conviene dejar en "preguntar siempre" las herramientas que dicen **Emitir**.
+
+- En los **lotes** de facturas y de notas de crédito, Invoice API no informa el importe de cada venta. Con una sola venta, y en entrega en el día, sí.
+- Si se corta la comunicación mientras se emite, la venta queda en **Revisar en Xubio** y Claude no puede volver a pedirla por 24 horas, para no duplicar el comprobante.
+- **Pedidos** muestra todo lo que se simuló y se emitió desde Claude. **Conexiones** permite cortar el acceso en el acto. Cada uno ve lo suyo; un administrador, lo de todos.
+
 ---
 
 ## Configuración
@@ -356,6 +381,8 @@ Las direcciones de los servicios internos, sus claves y los tiempos de espera. S
 | Ejecutar acciones de la Central de Promociones | — | ✓ |
 | Cambiar las Variables de Pricing del Actualizador | — | ✓ |
 | Emitir notas de crédito | — | ✓ |
+| Conectar Claude y facturar desde el chat | ✓ | ✓ |
+| Ver los pedidos y conexiones de Claude, y cortarlas | Los propios | Los de todos |
 | Usuarios y permisos | — | ✓ |
 
 Ajustes es aparte: requiere ser administrador de Odoo, no alcanza con administrador del panel.

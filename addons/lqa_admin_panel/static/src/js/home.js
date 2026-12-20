@@ -5,6 +5,7 @@
 import { Component, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 
+import { LqaClaudeHome } from "./claude_connections";
 import { BRANDS_URL, brandLogo, brandMark, formatNumber, formatTime, useSummary } from "./home_summary";
 
 const ACTION = "lqa_admin_panel.action_lqa_";
@@ -56,6 +57,7 @@ const asDate = (day) => new Date(day + "T12:00:00");
 
 export class LqaHome extends Component {
     static template = "lqa_admin_panel.Home";
+    static components = { LqaClaudeHome };
     static props = {
         areas: Array,
         modules: Array,
@@ -101,6 +103,10 @@ export class LqaHome extends Component {
 
     get settingsArea() {
         return this.props.areas.find((area) => !area.module_count);
+    }
+
+    get showClaude() {
+        return this.workAreas.some((area) => area.code === "administracion");
     }
 
     favoriteMark(favorite) {

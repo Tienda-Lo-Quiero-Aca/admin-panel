@@ -1593,7 +1593,10 @@ class LqaAccountingService(models.AbstractModel):
                 or self._first_blocker_message(job.get("blockers"))
             ),
             "reason": self._clean(
-                job.get("reason") or self._first_blocker_code(job.get("blockers"))
+                job.get("reason")
+                or self._first_blocker_code(job.get("blockers"))
+                # El estado del lote trae solo los codigos.
+                or next(iter(self._response_items(job.get("blockerCodes"))), "")
             ),
         }
 
