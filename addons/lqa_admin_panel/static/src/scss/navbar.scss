@@ -1,13 +1,27 @@
-$lqa-sidebar-width: 248px;
+// Menu lateral. La pestana de la pantalla abierta tiene el mismo color que la
+// pantalla (--lqa-page, lo pone navigation.js), asi que parece salir de ella.
+// Sin min()/max(): libsass los rompe.
 
-$lqa-sidebar-red: #ff4f5a;
-$lqa-sidebar-red-soft: rgba(255, 79, 90, 0.16);
-$lqa-sidebar-text: #b9c4da;
-$lqa-sidebar-text-strong: #f4f7fb;
-$lqa-sidebar-icon: #8492a8;
-$lqa-sidebar-hover: rgba(255, 255, 255, 0.06);
-$lqa-sidebar-hover-strong: rgba(255, 255, 255, 0.1);
-$lqa-sidebar-line: rgba(255, 255, 255, 0.08);
+$lqa-sidebar-width: 248px;
+$lqa-sidebar-rail: 68px;
+
+$sb-red: #ff4f5a;
+$sb-text: #b4bed6;
+$sb-strong: #f4f6fc;
+$sb-muted: #7f8cab;
+$sb-line: rgba(255, 255, 255, 0.08);
+$sb-hover: rgba(255, 255, 255, 0.06);
+$sb-ink: #16192c;
+$sb-ink-muted: #626a85;
+$sb-curve: 18px;
+$sb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+@keyframes o_lqa_sidebar_open {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
 
 // El navbar de Odoo se saca de todo el panel. La marca pasa al encabezado del
 // sidebar y el usuario con su logout al pie, que antes vivian aca arriba.
@@ -51,179 +65,420 @@ $lqa-sidebar-line: rgba(255, 255, 255, 0.08);
     width: $lqa-sidebar-width;
     overflow: hidden;
     flex-direction: column;
-    border-right: 1px solid rgba(255, 255, 255, 0.04);
-    background: linear-gradient(180deg, #182238 0%, #121a2c 100%);
-    color: $lqa-sidebar-text;
-    box-shadow: 6px 0 24px rgba(10, 14, 24, 0.14);
+    // Sin borde ni sombra a la derecha: cortarian la union con la pantalla.
+    background:
+        radial-gradient(340px 280px at 0 0, rgba(92, 105, 232, 0.26), rgba(92, 105, 232, 0) 70%),
+        radial-gradient(340px 360px at 0 100%, rgba(255, 79, 90, 0.16), rgba(255, 79, 90, 0) 70%),
+        linear-gradient(180deg, #171c33 0%, #0e1222 100%);
+    color: $sb-text;
+    -webkit-font-smoothing: antialiased;
+    transition: width 260ms $sb-ease;
+
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
+
+    button {
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+    }
+
+    button:focus,
+    a:focus {
+        outline: none;
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+        outline: 2px solid rgba(255, 79, 90, 0.8);
+        outline-offset: -2px;
+    }
 }
+
+.o_web_client > .o_action_manager {
+    margin-left: $lqa-sidebar-width;
+    transition: margin-left 260ms $sb-ease;
+}
+
+// --- Marca ---------------------------------------------------------------
 
 .o_lqa_sidebar__brand {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    flex: 0 0 auto;
-    min-height: 66px;
-    padding: 14px 14px 12px 18px;
-    border-bottom: 1px solid $lqa-sidebar-line;
+    padding: 18px 14px 10px 18px;
 }
 
 .o_lqa_sidebar__brand-logo {
     display: flex;
     align-items: center;
-    padding: 4px 6px;
     border-radius: 8px;
-    opacity: 0.95;
-    transition: opacity 0.15s ease;
 
     img {
         display: block;
         width: auto;
-        height: 34px;
         max-width: 140px;
+        height: 36px;
         object-fit: contain;
-    }
-
-    &:hover {
-        opacity: 1;
     }
 }
 
 // El aspa solo tiene sentido con el sidebar en panel deslizante.
 .o_lqa_sidebar__brand-close {
     display: none;
-}
-
-.o_lqa_sidebar__nav {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 14px 12px 14px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
-
-    &::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    &::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.14);
-    }
-
-    &::-webkit-scrollbar-thumb:hover {
-        background: rgba(255, 255, 255, 0.24);
-    }
-}
-
-.o_lqa_sidebar__home,
-.o_lqa_sidebar__group-toggle,
-.o_lqa_sidebar__child-toggle,
-.o_lqa_sidebar__grandchild-toggle,
-.o_lqa_sidebar__single,
-.o_lqa_sidebar__menu-link {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: 36px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    text-align: left;
-    transition:
-        background-color 0.14s ease,
-        color 0.14s ease;
-
-    &:hover {
-        background: $lqa-sidebar-hover;
-        color: $lqa-sidebar-text-strong;
-    }
-
-    // El navegador dibujaba su outline sobre el ultimo boton clickeado y
-    // parecia el estado activo. Lo dejamos solo para navegacion por teclado.
-    &:focus { outline: none; }
-
-    &:focus-visible {
-        outline: 2px solid rgba(255, 79, 90, 0.7);
-        outline-offset: -2px;
-    }
-
-    // La pantalla en la que estas parado.
-    // Superficie propia con hairline: se despega del fondo en vez de ser una
-    // mancha de color mas.
-    &.is-current {
-        background: rgba(255, 255, 255, 0.09);
-        box-shadow:
-            inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-            0 1px 2px rgba(0, 0, 0, 0.28);
-        color: #fff;
-        font-weight: 650;
-
-        &::before {
-            position: absolute;
-            top: 50%;
-            left: -10px;
-            width: 3px;
-            height: 18px;
-            border-radius: 0 3px 3px 0;
-            background: $lqa-sidebar-red;
-            content: "";
-            transform: translateY(-50%);
-        }
-    }
-
-    // Un grupo que contiene la pantalla actual: se marca sin competir con ella.
-    &.has-current {
-        color: $lqa-sidebar-text-strong;
-    }
-}
-
-.o_lqa_sidebar__menu-row {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-
-    > .o_lqa_sidebar__group-toggle,
-    > .o_lqa_sidebar__child-toggle,
-    > .o_lqa_sidebar__grandchild-toggle,
-    > .o_lqa_sidebar__single,
-    > .o_lqa_sidebar__menu-link {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-}
-
-.o_lqa_sidebar__favorite {
-    display: inline-flex;
-    width: 30px;
-    min-width: 30px;
-    height: 30px;
-    min-height: 30px;
+    width: 40px;
+    height: 40px;
     align-items: center;
     justify-content: center;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: #71809a;
-    font-size: 12.5px;
-    transition:
-        background-color 0.15s ease,
-        color 0.15s ease;
+    border-radius: 12px;
+    color: $sb-text;
+    font-size: 16px;
 
     &:hover {
-        background: $lqa-sidebar-hover-strong;
-        color: #f8fafc;
+        background: $sb-hover;
+        color: $sb-strong;
+    }
+}
+
+// --- Lista ---------------------------------------------------------------
+
+.o_lqa_sidebar__nav {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    // Sin margen a la derecha ni barra visible: la pestana llega al borde. Lo
+    // que sigue mas abajo se insinua con el desvanecido.
+    padding: 14px 0 48px 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.o_lqa_sidebar__caption {
+    margin: 20px 0 8px;
+    padding-left: 10px;
+    color: $sb-muted;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.o_lqa_sidebar__row {
+    position: relative;
+
+    &.is-level-1 {
+        margin-bottom: 2px;
+    }
+}
+
+// La pestana: sale hasta el borde y, arriba y abajo, el menu la recibe con una
+// curva hacia adentro.
+.o_lqa_sidebar__notch {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 100%;
+    border-radius: 16px 0 0 16px;
+    background: var(--lqa-page, #f6f7fc);
+    pointer-events: none;
+    transition: background-color 240ms ease;
+
+    &::before,
+    &::after {
+        position: absolute;
+        right: 0;
+        width: $sb-curve;
+        height: $sb-curve;
+        content: "";
+    }
+
+    &::before {
+        bottom: 100%;
+        background: radial-gradient(circle at 0 0, transparent $sb-curve - 0.5px, var(--lqa-page, #f6f7fc) $sb-curve);
+    }
+
+    &::after {
+        top: 100%;
+        background: radial-gradient(circle at 0 100%, transparent $sb-curve - 0.5px, var(--lqa-page, #f6f7fc) $sb-curve);
+    }
+}
+
+.o_lqa_sidebar__link {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    border-radius: 14px;
+    color: $sb-text;
+    text-align: left;
+    transition: color 160ms ease, transform 160ms ease;
+
+    // El fondo al pasar el mouse va aparte para no tocar el borde derecho.
+    &::before {
+        position: absolute;
+        z-index: -1;
+        inset: 0 12px 0 0;
+        border-radius: 14px;
+        background: $sb-hover;
+        content: "";
+        opacity: 0;
+        transition: opacity 160ms ease;
+    }
+
+    &:hover {
+        color: $sb-strong;
+    }
+
+    &:not(.is-active):hover::before {
+        opacity: 1;
+    }
+
+    &:active {
+        transform: scale(0.98);
+    }
+
+    &.has-current {
+        color: $sb-strong;
+    }
+
+    &.is-active {
+        color: $sb-ink;
+    }
+}
+
+.o_lqa_sidebar__text {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+
+    strong,
+    small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    strong {
+        color: inherit;
+        font-weight: 500;
+    }
+
+    small {
+        color: $sb-muted;
+        font-size: 11px;
+        line-height: 1.35;
+        transition: color 160ms ease;
+    }
+
+    .is-active > & small {
+        color: $sb-ink-muted;
+    }
+}
+
+// Primer nivel: modulos y areas.
+.o_lqa_sidebar__link.is-level-1 {
+    gap: 12px;
+    min-height: 52px;
+    padding: 7px 36px 7px 8px;
+
+    strong {
+        color: $sb-strong;
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    &.is-active strong {
+        color: $sb-ink;
+    }
+}
+
+.o_lqa_sidebar__tile {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    color: #ff9c96;
+    font-size: 15px;
+    transition: background-color 160ms ease, box-shadow 240ms ease, color 160ms ease;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .o_lqa_sidebar__link:hover > & {
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffb9b4;
+    }
+
+    .o_lqa_sidebar__link.is-active > & {
+        background: linear-gradient(140deg, #ff4f5a, #ff8163);
+        box-shadow: 0 6px 16px rgba(255, 79, 90, 0.38);
+        color: #fff;
+    }
+}
+
+.o_lqa_sidebar__chevron {
+    position: absolute;
+    top: 50%;
+    right: 22px;
+    width: 14px;
+    margin-top: -7px;
+    color: $sb-muted;
+    font-size: 14px;
+    line-height: 14px;
+    text-align: center;
+    transition: transform 260ms $sb-ease;
+
+    .is-open > & {
+        transform: rotate(180deg);
+    }
+}
+
+// Lo de adentro de un modulo.
+.o_lqa_sidebar__children {
+    animation: o_lqa_sidebar_open 260ms $sb-ease;
+
+    &.is-level-1 {
+        padding: 2px 0 10px 16px;
+    }
+
+    &.is-level-2 {
+        position: relative;
+        padding: 0 0 4px 30px;
+
+        // Hilo que une el grupo con lo suyo.
+        &::before {
+            position: absolute;
+            top: 4px;
+            bottom: 8px;
+            left: 20px;
+            width: 1px;
+            background: $sb-line;
+            content: "";
+        }
+    }
+}
+
+.o_lqa_sidebar__row:not(.is-level-1) {
+    .o_lqa_sidebar__notch {
+        border-radius: 12px 0 0 12px;
+    }
+
+    .o_lqa_sidebar__link::before {
+        border-radius: 10px;
+    }
+
+    strong {
+        font-size: 13px;
+    }
+
+    .is-active strong {
+        font-weight: 600;
+    }
+}
+
+.o_lqa_sidebar__link.is-level-2 {
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 14px 0 12px;
+}
+
+.o_lqa_sidebar__link.is-level-3,
+.o_lqa_sidebar__link.is-level-4 {
+    min-height: 34px;
+    padding: 0 14px 0 12px;
+}
+
+// Con la flecha o la estrella a la vista, el nombre les deja lugar.
+.o_lqa_sidebar__row:not(.is-level-1) > .o_lqa_sidebar__link[aria-expanded] {
+    padding-right: 40px;
+}
+
+.o_lqa_sidebar__glyph {
+    width: 18px;
+    flex: 0 0 auto;
+    color: $sb-muted;
+    font-size: 13px;
+    text-align: center;
+    transition: color 160ms ease;
+
+    .o_lqa_sidebar__link:hover > & {
+        color: $sb-text;
+    }
+
+    .o_lqa_sidebar__link.is-active > & {
+        color: $sb-red;
+    }
+}
+
+// --- Favoritos -----------------------------------------------------------
+
+.o_lqa_sidebar__favorite {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    right: 14px;
+    display: grid;
+    width: 30px;
+    height: 30px;
+    margin-top: -15px;
+    padding: 0;
+    place-items: center;
+    border-radius: 9px;
+    color: $sb-muted;
+    font-size: 12.5px;
+    transition: background-color 160ms ease, color 160ms ease, opacity 120ms ease;
+
+    &.is-group {
+        right: 38px;
+    }
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: $sb-strong;
     }
 
     &.is-favorite {
-        color: #f6c344;
+        color: $sb-red;
+    }
+
+    .is-active > & {
+        color: $sb-ink-muted;
+
+        &:hover {
+            background: rgba(22, 25, 44, 0.07);
+            color: $sb-ink;
+        }
+
+        &.is-favorite {
+            color: $sb-red;
+        }
     }
 
     &:disabled {
@@ -233,282 +488,53 @@ $lqa-sidebar-line: rgba(255, 255, 255, 0.08);
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .o_lqa_sidebar__menu-row > .o_lqa_sidebar__favorite {
+    .o_lqa_sidebar__favorite {
         opacity: 0;
         pointer-events: none;
-        transition:
-            opacity 120ms ease,
-            background-color 120ms ease,
-            color 120ms ease;
     }
 
-    .o_lqa_sidebar__menu-row:hover > .o_lqa_sidebar__favorite,
-    .o_lqa_sidebar__menu-row:focus-within > .o_lqa_sidebar__favorite {
+    .o_lqa_sidebar__row:hover > .o_lqa_sidebar__favorite,
+    .o_lqa_sidebar__row:focus-within > .o_lqa_sidebar__favorite {
         opacity: 1;
         pointer-events: auto;
     }
 
-    .o_lqa_sidebar__menu-row:hover > .o_lqa_sidebar__favorite:disabled,
-    .o_lqa_sidebar__menu-row:focus-within > .o_lqa_sidebar__favorite:disabled {
-        opacity: 0.45;
+    .o_lqa_sidebar__row:not(.is-level-1):hover > .o_lqa_sidebar__link:not(:only-of-type),
+    .o_lqa_sidebar__row:not(.is-level-1):focus-within > .o_lqa_sidebar__link:not(:only-of-type) {
+        padding-right: 46px;
+    }
+
+    .o_lqa_sidebar__row:hover > .o_lqa_sidebar__link[aria-expanded]:not(:only-of-type),
+    .o_lqa_sidebar__row:focus-within > .o_lqa_sidebar__link[aria-expanded]:not(:only-of-type) {
+        padding-right: 70px;
     }
 }
 
-// Antes venia con fondo rojo fijo y parecia el item activo aunque estuvieras
-// en otra pantalla.
-.o_lqa_sidebar__home {
-    gap: 10px;
-    margin-bottom: 14px;
-    padding: 0 10px;
-    color: $lqa-sidebar-text;
-
-    i {
-        width: 18px;
-        color: $lqa-sidebar-icon;
-        font-size: 12.5px;
-        text-align: center;
-        transition: color 0.14s ease;
-    }
-
-    &:hover i {
-        color: $lqa-sidebar-red;
-    }
-}
-
-.o_lqa_sidebar__group {
-    margin-bottom: 2px;
-}
-
-// Los iconos venian como chips de 26px con fondo propio: tres niveles de caja
-// anidada por fila. Pasan a ser glifos sueltos, alineados en una columna.
-.o_lqa_sidebar__group-toggle {
-    justify-content: space-between;
-    padding: 0 10px;
-    color: #dde5f0;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-
-    > span {
-        display: flex;
-        align-items: center;
-        min-width: 0;
-        gap: 10px;
-    }
-
-    > span i {
-        width: 18px;
-        flex-shrink: 0;
-        color: $lqa-sidebar-icon;
-        font-size: 12px;
-        text-align: center;
-        transition: color 0.14s ease;
-    }
-
-    > i {
-        flex-shrink: 0;
-        color: #5a6880;
-        font-size: 9px;
-        transition: transform 0.18s ease;
-    }
-
-    &:hover > span i,
-    &.has-current > span i,
-    &.is-current > span i {
-        color: $lqa-sidebar-red;
-    }
-}
-
-.o_lqa_sidebar__children {
-    position: relative;
-    margin: 1px 0 6px 18px;
-    padding-left: 12px;
-
-    &::before {
-        position: absolute;
-        top: 3px;
-        bottom: 3px;
-        left: 0;
-        width: 1px;
-        background: $lqa-sidebar-line;
-        content: "";
-    }
-
-    .o_lqa_sidebar__menu-link,
-    .o_lqa_sidebar__child-toggle {
-        gap: 10px;
-        min-height: 32px;
-        padding: 0 10px;
-        color: #9fadc4;
-        font-size: 12.5px;
-        font-weight: 500;
-
-        // El item actual vuelve a blanco pleno: dentro del rail la jerarquia
-        // ya baja el contraste y el estado se perdia.
-        &.is-current {
-            color: #fff;
-        }
-    }
-
-    .o_lqa_sidebar__menu-link > i,
-    .o_lqa_sidebar__child-toggle > span > i {
-        width: 15px;
-        color: #6d7c93;
-        text-align: center;
-        transition: color 0.15s ease;
-    }
-
-    .o_lqa_sidebar__menu-link:hover > i,
-    .o_lqa_sidebar__child-toggle:hover > span > i {
-        color: #c3cee0;
-    }
-}
-
-.o_lqa_sidebar__child-toggle {
-    justify-content: space-between;
-
-    > span {
-        display: flex;
-        align-items: center;
-        min-width: 0;
-        gap: 10px;
-    }
-
-    > i {
-        width: auto;
-        flex-shrink: 0;
-        color: #64738c;
-        font-size: 10px;
-    }
-}
-
-.o_lqa_sidebar__grandchild-toggle {
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 32px;
-    padding: 0 8px;
-    color: #97a6ba;
-    font-size: 12px;
-    font-weight: 500;
-
-    > span {
-        display: flex;
-        align-items: center;
-        min-width: 0;
-        gap: 8px;
-    }
-
-    > span > i {
-        width: 14px;
-        color: #6d7c93;
-        text-align: center;
-    }
-
-    > i {
-        width: auto;
-        flex-shrink: 0;
-        color: #64738c;
-        font-size: 9px;
-    }
-}
-
-.o_lqa_sidebar__grandchildren {
-    display: grid;
-    gap: 2px;
-    margin: 2px 0 6px 18px;
-
-    button {
-        min-height: 32px;
-        color: #97a6ba;
-        font-size: 12px;
-    }
-
-    .o_lqa_sidebar__favorite {
-        width: 28px;
-        min-width: 28px;
-        height: 28px;
-        min-height: 28px;
-        padding: 0;
-    }
-}
-
-.o_lqa_sidebar__greatgrandchildren {
-    display: grid;
-    gap: 2px;
-    margin: 2px 0 6px 16px;
-    padding-left: 9px;
-    border-left: 1px solid $lqa-sidebar-line;
-
-    .o_lqa_sidebar__menu-link {
-        min-height: 30px;
-        padding: 0 7px;
-        color: #8798ae;
-        font-size: 11.5px;
-        font-weight: 500;
-    }
-
-    .o_lqa_sidebar__favorite {
-        width: 26px;
-        min-width: 26px;
-        height: 26px;
-        min-height: 26px;
-        padding: 0;
-    }
-}
-
-.o_lqa_sidebar__single {
-    gap: 11px;
-    padding: 0 9px;
-
-    i {
-        display: inline-flex;
-        width: 26px;
-        height: 26px;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        border-radius: 7px;
-        background: rgba(255, 255, 255, 0.05);
-        color: $lqa-sidebar-icon;
-        font-size: 12px;
-        text-align: center;
-        transition:
-            background-color 0.15s ease,
-            color 0.15s ease;
-    }
-
-    &:hover i {
-        background: rgba(255, 255, 255, 0.1);
-        color: #dbe4f0;
-    }
-}
+// --- Pie -----------------------------------------------------------------
 
 .o_lqa_sidebar__footer {
-    position: relative;
     flex: 0 0 auto;
-    padding: 12px 14px 14px;
-    border-top: 1px solid $lqa-sidebar-line;
-    background: rgba(0, 0, 0, 0.16);
+    padding: 6px 12px 14px;
 }
 
 .o_lqa_sidebar__user {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 8px 8px 6px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.05);
+    padding: 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .o_lqa_sidebar__user-avatar {
     display: grid;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     flex: 0 0 auto;
     place-items: center;
-    border-radius: 9px;
-    background: $lqa-sidebar-red;
+    border-radius: 11px;
+    background: linear-gradient(140deg, #ff4f5a, #ff8163);
     color: #fff;
     font-size: 13px;
     font-weight: 700;
@@ -518,52 +544,130 @@ $lqa-sidebar-line: rgba(255, 255, 255, 0.08);
     min-width: 0;
     flex: 1 1 auto;
 
-    strong {
-        display: block;
-        overflow: hidden;
-        color: $lqa-sidebar-text-strong;
-        font-size: 12px;
-        font-weight: 600;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
+    strong,
     small {
         display: block;
         overflow: hidden;
-        color: $lqa-sidebar-icon;
-        font-size: 11px;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+
+    strong {
+        color: $sb-strong;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+
+    small {
+        color: $sb-muted;
+        font-size: 11px;
+    }
 }
 
-.o_lqa_sidebar__logout {
+.o_lqa_sidebar__logout,
+.o_lqa_sidebar__collapse {
     display: grid;
     width: 30px;
     height: 30px;
     flex: 0 0 auto;
+    padding: 0;
     place-items: center;
-    border-radius: 8px;
-    color: $lqa-sidebar-icon;
+    border-radius: 10px;
+    color: $sb-muted;
     font-size: 14px;
-    transition:
-        background-color 0.15s ease,
-        color 0.15s ease;
+    transition: background-color 160ms ease, color 160ms ease;
 
     &:hover {
-        background: $lqa-sidebar-red-soft;
-        color: $lqa-sidebar-red;
+        background: rgba(255, 255, 255, 0.1);
+        color: $sb-strong;
     }
 }
 
-.o_web_client > .o_action_manager {
-    margin-left: $lqa-sidebar-width;
+.o_lqa_sidebar__logout:hover {
+    background: rgba(255, 79, 90, 0.18);
+    color: #ff8a8f;
 }
 
 .o_lqa_sidebar_backdrop {
     display: none;
 }
+
+// --- Contraido: una columna de iconos ------------------------------------
+
+.o_lqa_sidebar.is-rail {
+    width: $lqa-sidebar-rail;
+
+    .o_lqa_sidebar__text,
+    .o_lqa_sidebar__chevron,
+    .o_lqa_sidebar__favorite,
+    .o_lqa_sidebar__user-id {
+        display: none;
+    }
+
+    .o_lqa_sidebar__nav {
+        padding-left: 7px;
+    }
+
+    .o_lqa_sidebar__link {
+        padding: 7px 8px;
+    }
+
+    .o_lqa_sidebar__link::before {
+        right: 7px;
+    }
+
+    // Mas corta, para que no manche la union con la pantalla.
+    .o_lqa_sidebar__link.is-active > .o_lqa_sidebar__tile {
+        box-shadow: 0 2px 8px rgba(255, 79, 90, 0.28);
+    }
+
+    // El titulo de cada bloque queda como una linea.
+    .o_lqa_sidebar__caption {
+        height: 1px;
+        margin: 10px 18px 10px 11px;
+        padding: 0;
+        overflow: hidden;
+        background: $sb-line;
+        color: transparent;
+    }
+
+    .o_lqa_sidebar__brand {
+        justify-content: center;
+        padding-inline: 8px;
+    }
+
+    .o_lqa_sidebar__brand-logo img {
+        max-width: 48px;
+    }
+
+    .o_lqa_sidebar__footer {
+        padding-inline: 8px;
+    }
+
+    .o_lqa_sidebar__user {
+        flex-direction: column;
+        gap: 6px;
+    }
+}
+
+@media (min-width: 992px) {
+    body.o_lqa_sidebar_collapsed {
+        .o_web_client > .o_action_manager,
+        &.o_web_client > .o_action_manager {
+            margin-left: $lqa-sidebar-rail;
+        }
+
+        .o_loading_indicator {
+            left: $lqa-sidebar-rail;
+        }
+
+        .o_blockUI:not(.o_blockUI_invisible) {
+            left: $lqa-sidebar-rail !important;
+        }
+    }
+}
+
+// --- Celular y tablet: panel deslizante ----------------------------------
 
 @media (max-width: 991px) {
     .o_lqa_mobile_menu {
@@ -573,48 +677,43 @@ $lqa-sidebar-line: rgba(255, 255, 255, 0.08);
     .o_lqa_sidebar {
         z-index: 1060;
         width: 84vw;
-        max-width: 286px;
+        max-width: 300px;
         transform: translateX(-100%);
-        transition: transform 200ms ease;
+        visibility: hidden;
+        transition: transform 320ms $sb-ease, visibility 0s 320ms;
+
+        &.is-mobile-open {
+            transform: none;
+            visibility: visible;
+            transition: transform 320ms $sb-ease;
+        }
     }
 
-    .o_lqa_sidebar.is-mobile-open {
-        transform: translateX(0);
+    .o_lqa_sidebar__brand-close {
+        display: inline-flex;
     }
 
-    .o_lqa_sidebar__brand {
-        min-height: 66px;
-        padding: 12px 12px 12px 18px;
+    .o_lqa_sidebar__collapse {
+        display: none;
+    }
 
-        img {
-            width: auto;
-            height: 34px;
-            object-fit: contain;
+    // Aca el menu tapa la pantalla: no hay con que fundirse, es una pastilla.
+    .o_lqa_sidebar__notch,
+    .o_lqa_sidebar__row:not(.is-level-1) .o_lqa_sidebar__notch {
+        right: 12px;
+        border-radius: 14px;
+        background: #fff;
+
+        &::before,
+        &::after {
+            display: none;
         }
+    }
 
-        .o_lqa_sidebar__brand-close {
-            display: inline-flex;
-        }
-
-        button {
-            display: inline-flex;
-            width: 38px;
-            height: 38px;
-            align-items: center;
-            justify-content: center;
-            border: 0;
-            border-radius: 8px;
-            background: #eef2f7;
-            color: #55647a;
-            transition:
-                background-color 0.15s ease,
-                color 0.15s ease;
-
-            &:hover {
-                background: #e4e9f1;
-                color: #1f2937;
-            }
-        }
+    .o_lqa_sidebar__link.is-level-2,
+    .o_lqa_sidebar__link.is-level-3,
+    .o_lqa_sidebar__link.is-level-4 {
+        min-height: 44px;
     }
 
     .o_lqa_sidebar_backdrop {
@@ -624,182 +723,19 @@ $lqa-sidebar-line: rgba(255, 255, 255, 0.08);
         display: block;
         border: 0;
         background: rgba(10, 14, 24, 0.5);
-        backdrop-filter: blur(1px);
+        backdrop-filter: blur(3px);
     }
 
     .o_web_client > .o_action_manager {
         margin-left: 0;
     }
-}
-
-// --- Remates ------------------------------------------------------------
-
-// El sidebar es la unica navegacion del panel: su scroll no deberia arrastrar
-// la pagina de atras cuando llega al final.
-.o_lqa_sidebar__nav {
-    overscroll-behavior: contain;
-}
-
-// Separador suave entre grupos de primer nivel, sin linea dura.
-.o_lqa_sidebar__group + .o_lqa_sidebar__group {
-    margin-top: 2px;
-}
-
-// El pie no se despega del fondo al hacer scroll.
-.o_lqa_sidebar__footer {
-    box-shadow: 0 -8px 16px -12px rgba(0, 0, 0, 0.6);
-}
-
-// --- Rail colapsado -----------------------------------------------------
-//
-// Idea tomada del shell de dashboard que pasaste: el menu se reduce a una
-// columna de iconos y devuelve ~180px de ancho util al contenido.
-
-$lqa-sidebar-rail: 64px;
-
-body.o_lqa_sidebar_collapsed {
-    .o_lqa_sidebar {
-        width: $lqa-sidebar-rail;
-    }
-
-    .o_web_client > .o_action_manager {
-        margin-left: $lqa-sidebar-rail;
-    }
-
-    .o_loading_indicator {
-        left: $lqa-sidebar-rail;
-    }
-
-    .o_blockUI:not(.o_blockUI_invisible) {
-        left: $lqa-sidebar-rail !important;
-    }
-}
-
-.o_lqa_sidebar {
-    transition: width 220ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.o_web_client > .o_action_manager {
-    transition: margin-left 220ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
     .o_lqa_sidebar,
+    .o_lqa_sidebar *,
     .o_web_client > .o_action_manager {
-        transition: none;
-    }
-}
-
-body.o_lqa_sidebar_collapsed .o_lqa_sidebar {
-    // Todo lo que es texto desaparece; quedan los glifos centrados.
-    .o_lqa_sidebar__nav {
-        padding-inline: 8px;
-    }
-
-    .o_lqa_sidebar__home span,
-    .o_lqa_sidebar__group-toggle > i,
-    .o_lqa_sidebar__single span,
-    .o_lqa_sidebar__menu-link span,
-    .o_lqa_sidebar__favorite,
-    .o_lqa_sidebar__children,
-    .o_lqa_sidebar__user-id {
-        display: none;
-    }
-
-    .o_lqa_sidebar__home,
-    .o_lqa_sidebar__group-toggle,
-    .o_lqa_sidebar__single {
-        justify-content: center;
-        padding: 0;
-    }
-
-    // El nombre de la seccion es un nodo de texto suelto dentro del span, al
-    // lado del icono: no hay elemento que ocultar, asi que se apaga por
-    // tipografia y el glifo recupera su tamano.
-    .o_lqa_sidebar__group-toggle > span {
-        justify-content: center;
-        font-size: 0;
-        letter-spacing: 0;
-
-        > i {
-            font-size: 14px;
-            letter-spacing: normal;
-            margin: 0;
-        }
-    }
-
-    // Sin texto al lado, la barra del activo pasa a envolver el icono.
-    .is-current::before {
-        display: none;
-    }
-
-    .o_lqa_sidebar__brand {
-        justify-content: center;
-        padding-inline: 8px;
-    }
-
-    .o_lqa_sidebar__brand-logo img {
-        max-width: 40px;
-    }
-
-    .o_lqa_sidebar__footer {
-        padding-inline: 8px;
-    }
-
-    // El pie se apila: avatar, salir y el toggle, todo centrado. El logout
-    // sigue visible, que es lo unico irreemplazable de esa fila.
-    .o_lqa_sidebar__user {
-        flex-direction: column;
-        padding: 8px 4px;
-        gap: 6px;
-    }
-
-    .o_lqa_sidebar__collapse {
-        margin-top: 2px;
-    }
-}
-
-.o_lqa_sidebar__collapse {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: $lqa-sidebar-icon;
-    cursor: pointer;
-    font-size: 12px;
-    transition:
-        background-color 0.14s ease,
-        color 0.14s ease;
-
-    &:hover {
-        background: $lqa-sidebar-hover;
-        color: $lqa-sidebar-text-strong;
-    }
-
-    &:focus { outline: none; }
-
-    &:focus-visible {
-        outline: 2px solid rgba(255, 79, 90, 0.7);
-        outline-offset: -2px;
-    }
-}
-
-// En mobile el sidebar es un panel deslizante: el colapso no aplica.
-@media (max-width: 991px) {
-    body.o_lqa_sidebar_collapsed .o_lqa_sidebar {
-        width: 84vw;
-        max-width: 286px;
-    }
-
-    body.o_lqa_sidebar_collapsed .o_web_client > .o_action_manager {
-        margin-left: 0;
-    }
-
-    .o_lqa_sidebar__collapse {
-        display: none;
+        animation: none !important;
+        transition: none !important;
     }
 }

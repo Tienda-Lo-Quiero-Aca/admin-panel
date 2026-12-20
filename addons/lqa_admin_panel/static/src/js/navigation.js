@@ -1,11 +1,70 @@
 /** @odoo-module **/
 
-import { onMounted, onWillStart, useState } from "@odoo/owl";
+import { onMounted, onWillStart, onWillUnmount, useEffect, useRef, useState } from "@odoo/owl";
 import { patch } from "@web/core/utils/patch";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { NavBar } from "@web/webclient/navbar/navbar";
 import { LoadingIndicator } from "@web/webclient/loading_indicator/loading_indicator";
 import { user } from "@web/core/user";
+import { brandMark } from "./home_summary";
+
+// -------------------------------------------------------------- apariencia
+//
+// Icono y bajada de cada item, por xmlid y sin el prefijo "menu_lqa_". Los
+// nombres de los menus no llevan tilde porque hay codigo que los compara; lo
+// que se lee en pantalla si.
+const MENU_PREFIX = "lqa_admin_panel.menu_lqa_";
+const ITEMS = {
+    comercial: ["briefcase", "Mercado Libre y canales"],
+    administracion: ["calculator", "Facturas y clientes"],
+    config: ["sliders", "Usuarios y ajustes"],
+    mercadolibre: ["shopping-bag", "Publicaciones y precios"],
+    mercadolibre_dashboard: ["dashboard"],
+    mercadolibre_catalog: ["th-large"],
+    mercadolibre_deleter: ["trash-o"],
+    mercadolibre_pricing: ["usd"],
+    mercadolibre_promotions: ["bullhorn"],
+    mercadolibre_monitor: ["heartbeat"],
+    updater: ["refresh", "De clásica a premium"],
+    updater_variables: ["sliders"],
+    updater_audit: ["list-alt"],
+    automeli: ["cubes", "Productos importados"],
+    automeli_dashboard: ["dashboard"],
+    automeli_catalog: ["th-large"],
+    retailers: ["building-o", "Frávega y otros canales"],
+    retailers_marketplaces: ["shopping-cart"],
+    retailers_orders: ["shopping-bag"],
+    retailers_publisher: ["cloud-upload"],
+    administracion_dashboard: ["dashboard", "Resumen contable"],
+    administracion_xubio: ["exchange", "Facturas y clientes"],
+    administracion_clients: ["users"],
+    administracion_arca_billing: ["file-text-o"],
+    administracion_xubio_facturacion: ["calculator"],
+    administracion_xubio_notas_credito: ["undo"],
+    config_modules: ["th-large", "Módulos del panel"],
+    config_sections: ["list-ul", "Secciones del panel"],
+    config_users: ["users", "Accesos y permisos"],
+};
+const LABELS = {
+    Administracion: "Administración",
+    Auditoria: "Auditoría",
+    Catalogo: "Catálogo",
+    Configuracion: "Configuración",
+    Facturacion: "Facturación",
+    Fravega: "Frávega",
+    MercadoLibre: "Mercado Libre",
+    Modulos: "Módulos",
+    "Notas de credito": "Notas de crédito",
+};
+// El area abierta tambien es una pantalla, con otro nombre que el area.
+const AREA_ENTRIES = {
+    comercial: ["Resumen", "Todo Comercial"],
+    config: ["Ajustes", "Claves y conexiones"],
+};
+
+const menuCode = (menu) => String(menu?.xmlid || "").replace(MENU_PREFIX, "");
+
+const WIDE_SCREEN = "(min-width: 992px)";
 
 // ---------------------------------------------------------------- precarga
 //
@@ -51,12 +110,16 @@ patch(NavBar.prototype, {
             activeAreaMenuId: false,
             isRootDashboard: false,
             routeTick: 0,
+            pendingMenuId: 0,
+            wide: window.matchMedia(WIDE_SCREEN).matches,
         });
+        this.lqaSetupNotch();
         // El item marcado se deduce de la accion abierta, que no es estado
         // reactivo: sin esto el sidebar solo se redibujaba si lo arrastraba el
         // webclient, y al navegar quedaba marcada la pantalla anterior.
         useBus(this.env.bus, "ACTION_MANAGER:UI-UPDATED", () => {
             this.lqaNavigation.routeTick += 1;
+            this.lqaNavigation.pendingMenuId = 0;
         });
         useBus(this.env.bus, "lqa-dashboard-context-changed", ({ detail }) => {
             this.lqaNavigation.activeAreaCode = detail?.areaCode || false;
@@ -105,32 +168,45 @@ patch(NavBar.prototype, {
         return tag === "lqa_admin_panel.dashboard";
     },
 
-    get lqaSidebarSections() {
+    // El area en la que esta parado el usuario. En el inicio no hay ninguna.
+    get lqaSidebarArea() {
         if (this.lqaNavigation.isRootDashboard && this.lqaContextIsFresh) {
-            // Sin el navbar de Odoo el sidebar es la unica navegacion
-            // persistente, asi que en el dashboard raiz mostramos las areas
-            // en vez de dejar el rail vacio.
-            return this.lqaPanelRootSections();
+            return null;
         }
-        const contextualArea = this.lqaActiveAreaFromContext();
-        if (contextualArea?.childrenTree?.length) {
-            return contextualArea.childrenTree;
-        }
-        const directArea = this.lqaCurrentAreaMenu();
-        if (directArea?.childrenTree?.length) {
-            return directArea.childrenTree;
+        const area = this.lqaActiveAreaFromContext() || this.lqaCurrentAreaMenu();
+        if (area?.childrenTree?.length) {
+            return area;
         }
         const rootSections = this.lqaPanelRootSections();
-        if (rootSections.length) {
-            const activeArea = this.lqaActiveAreaSection(rootSections);
-            if (!activeArea) {
-                return [];
-            }
-            return activeArea.childrenTree?.length
-                ? activeArea.childrenTree
-                : [activeArea];
+        return rootSections.length ? this.lqaActiveAreaSection(rootSections) : null;
+    },
+
+    get lqaSidebarSections() {
+        const area = this.lqaSidebarArea;
+        if (area) {
+            return area.childrenTree?.length ? area.childrenTree : [area];
         }
-        return [];
+        // En el dashboard raiz mostramos las areas en vez de dejarlo vacio.
+        return this.lqaNavigation.isRootDashboard && this.lqaContextIsFresh
+            ? this.lqaPanelRootSections()
+            : [];
+    },
+
+    get lqaOtherAreas() {
+        const area = this.lqaSidebarArea;
+        return this.lqaPanelRootSections().filter((section) => section.id !== area?.id);
+    },
+
+    // La pantalla del area solo se lista si ningun item de adentro ya la abre
+    // (Administracion tiene su propio Dashboard).
+    get lqaAreaHasOwnEntry() {
+        const area = this.lqaSidebarArea;
+        const actionId = this.lqaActionIdValue(area?.actionID);
+        return Boolean(
+            actionId &&
+            area.childrenTree?.length &&
+            !area.childrenTree.some((child) => this.lqaMenuContainsAction(child, actionId))
+        );
     },
 
     lqaActiveAreaFromContext() {
@@ -230,56 +306,201 @@ patch(NavBar.prototype, {
         }
     },
 
-    lqaIsExpanded(section) {
+    lqaIsExpanded(section, level = 1) {
         const explicit = this.lqaNavigation.expanded[section.id];
         if (explicit !== undefined) {
             return explicit;
         }
-        // Sin decision previa los grupos arrancan abiertos: el menu es corto
-        // y el estado activo ya indica donde estas.
-        return true;
-    },
-
-    // Los items sin hijos no llevan icono, salvo estos.
-    lqaLeafIcon(menu) {
+        // Sin decision previa se abre solo el modulo en el que estas, o el
+        // unico que haya. Adentro de un modulo todo arranca abierto.
         return (
-            {
-                "lqa_admin_panel.menu_lqa_updater_variables": "fa fa-cog",
-                "lqa_admin_panel.menu_lqa_updater_audit": "fa fa-list-alt",
-            }[menu?.xmlid] || ""
+            level > 1 ||
+            this.lqaHasCurrentMenu(section) ||
+            this.lqaSidebarSections.filter((item) => item.childrenTree.length).length === 1
         );
     },
 
-    // El sidebar no marcaba la pantalla actual: lo unico que se veia era el
-    // outline por defecto del navegador sobre el ultimo boton clickeado, que
-    // no es lo mismo y desaparece al hacer clic en otro lado.
+    lqaItemLabel(menu, entry = false) {
+        const own = entry && menu.id === this.lqaSidebarArea?.id && AREA_ENTRIES[menuCode(menu)];
+        return own ? own[0] : LABELS[menu.name] || menu.name;
+    },
+
+    lqaItemHint(menu, entry = false) {
+        const own = entry && menu.id === this.lqaSidebarArea?.id && AREA_ENTRIES[menuCode(menu)];
+        return own ? own[1] : ITEMS[menuCode(menu)]?.[1] || "";
+    },
+
+    lqaItemIcon(menu) {
+        return "fa fa-" + (ITEMS[menuCode(menu)]?.[0] || "circle-o");
+    },
+
+    lqaItemMark(menu) {
+        return brandMark(menu.name);
+    },
+
+    // Mientras abre, manda lo que el usuario acaba de tocar: la pestana se
+    // mueve con el click y no cuando responde el servidor.
+    get lqaCurrentMenuId() {
+        return Number(this.lqaNavigation.pendingMenuId || this.lqaCurrentMenu()?.id || 0);
+    },
+
     lqaIsCurrentMenu(menu) {
-        const current = Number(this.lqaCurrentMenu()?.id || 0);
+        const current = this.lqaCurrentMenuId;
         return Boolean(current) && Number(menu?.id || 0) === current;
     },
 
     lqaHasCurrentMenu(menu) {
-        const current = Number(this.lqaCurrentMenu()?.id || 0);
-        if (!current || !menu) {
-            return false;
-        }
-        return this.lqaMenuContains(menu, current);
+        const current = this.lqaCurrentMenuId;
+        return Boolean(current && menu) && this.lqaMenuContains(menu, current);
     },
 
-    lqaItemClass(menu, base) {
-        const classes = [base];
+    // Si el grupo que contiene la pantalla esta cerrado, la pestana la lleva el
+    // grupo: siempre hay una marca de donde estas.
+    lqaIsActiveItem(menu, entry, isOpen) {
         if (this.lqaIsCurrentMenu(menu)) {
-            classes.push("is-current");
-        } else if (this.lqaHasCurrentMenu(menu)) {
-            classes.push("has-current");
+            return true;
         }
-        return classes.join(" ");
+        return !entry && !isOpen && this.lqaHasCurrentMenu(menu);
     },
 
-    // Manda la accion que esta abierta, no getCurrentMenu(): el servicio se
-    // queda con el ultimo menu que se seteo y no se entera de las otras formas
-    // de navegar -- URL directa, favorito, F5, atras/adelante, breadcrumb --,
-    // asi que creerle dejaba marcada la pantalla anterior (parado en Ordenes
+    get lqaIsRail() {
+        return this.lqaNavigation.collapsed && this.lqaNavigation.wide;
+    },
+
+    // ------------------------------------------------------------ pestana
+    //
+    // La pestana activa se dibuja adentro de su item, asi que siempre cae en
+    // el lugar justo. Aca va lo que el CSS solo no puede: que se deslice desde
+    // el item anterior y que tome el color de fondo de la pantalla abierta.
+    lqaSetupNotch() {
+        this.lqaSidebarRef = useRef("lqaSidebar");
+        this.lqaNavRef = useRef("lqaNav");
+        this.lqaNotchLast = null;
+        const media = window.matchMedia(WIDE_SCREEN);
+        const onMedia = () => {
+            this.lqaNavigation.wide = media.matches;
+        };
+        onMounted(() => media.addEventListener("change", onMedia));
+        onWillUnmount(() => {
+            media.removeEventListener("change", onMedia);
+            window.clearTimeout(this.lqaPageColorTimer);
+        });
+        useEffect(() => {
+            this.lqaPlaceNotch();
+        });
+        useEffect(
+            (menuId) => {
+                // Al llegar a una pantalla se abren los grupos que la contienen,
+                // aunque el usuario los hubiera cerrado antes.
+                for (const menu of this.lqaMenuPath(this.lqaSidebarArea, menuId)) {
+                    if (menu.id !== menuId) {
+                        this.lqaNavigation.expanded[menu.id] = true;
+                    }
+                }
+            },
+            () => [this.lqaCurrentMenuId]
+        );
+        useEffect(
+            () => {
+                this.lqaMatchPageColor();
+                // Algunas pantallas terminan de dibujarse despues de abrir.
+                window.clearTimeout(this.lqaPageColorTimer);
+                this.lqaPageColorTimer = window.setTimeout(() => this.lqaMatchPageColor(), 450);
+            },
+            () => [this.lqaNavigation.routeTick]
+        );
+    },
+
+    lqaMenuPath(menu, menuId) {
+        if (!menu || !this.lqaMenuContains(menu, menuId)) {
+            return [];
+        }
+        const next = (menu.childrenTree || []).find((child) => this.lqaMenuContains(child, menuId));
+        return [menu, ...this.lqaMenuPath(next, menuId)];
+    },
+
+    lqaPlaceNotch() {
+        const nav = this.lqaNavRef.el;
+        const notch = nav?.querySelector(".o_lqa_sidebar__notch");
+        if (!notch) {
+            this.lqaNotchLast = null;
+            return;
+        }
+        if (notch.getAnimations().length) {
+            // Se esta moviendo: medirla ahora daria un punto intermedio.
+            return;
+        }
+        // Por offset y no por rect: los grupos se abren con una animacion y el
+        // rect daria el lugar a mitad de camino.
+        const now = {
+            key: this.lqaCurrentMenuId,
+            rail: this.lqaIsRail,
+            top: 0,
+            left: 0,
+            height: notch.offsetHeight,
+        };
+        for (let node = notch; node && node !== nav; node = node.offsetParent) {
+            now.top += node.offsetTop;
+            now.left += node.offsetLeft;
+        }
+        const last = this.lqaNotchLast;
+        this.lqaNotchLast = now;
+        if (!now.height || last?.key === now.key) {
+            return;
+        }
+        // Lo que se desvanece en el borde de la lista mas la curva de la pestana.
+        const margin = 48;
+        const hiddenAbove = now.top - nav.scrollTop - margin;
+        const hiddenBelow = now.top + now.height + margin - nav.scrollTop - nav.clientHeight;
+        if (hiddenAbove < 0 || hiddenBelow > 0) {
+            nav.scrollTop += hiddenAbove < 0 ? hiddenAbove : hiddenBelow;
+        }
+        if (
+            !last ||
+            last.rail !== now.rail ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+            return;
+        }
+        notch.animate(
+            [
+                {
+                    top: `${last.top - now.top}px`,
+                    left: `${notch.offsetLeft + last.left - now.left}px`,
+                    height: `${last.height}px`,
+                },
+                { top: "0px", left: `${notch.offsetLeft}px`, height: `${now.height}px` },
+            ],
+            { duration: 420, easing: "cubic-bezier(0.3, 1.15, 0.4, 1)" }
+        );
+    },
+
+    // Cada pantalla tiene su gris: la pestana copia el que toca al menu.
+    lqaMatchPageColor() {
+        const sidebar = this.lqaSidebarRef.el;
+        const page = document.querySelector(".o_web_client > .o_action_manager");
+        if (!sidebar || !page) {
+            return;
+        }
+        const notch = sidebar.querySelector(".o_lqa_sidebar__notch");
+        const box = (notch || sidebar).getBoundingClientRect();
+        const x = page.getBoundingClientRect().left + 3;
+        for (const start of document.elementsFromPoint(x, box.top + box.height / 2)) {
+            // Vale la pantalla o, si no pinta fondo propio, lo que tiene atras.
+            if (!page.contains(start) && !start.contains(page)) {
+                continue;
+            }
+            const color = window.getComputedStyle(start).backgroundColor;
+            if (color && !/rgba\(.*, 0(\.\d+)?\)|transparent/.test(color)) {
+                sidebar.style.setProperty("--lqa-page", color);
+                return;
+            }
+        }
+    },
+
+    // Manda la accion que esta abierta y no el ultimo menu que se toco: ese no
+    // se entera de las otras formas de navegar -- URL directa, favorito, F5,
+    // atras/adelante, breadcrumb --, asi que creerle dejaba marcada la pantalla anterior (parado en Ordenes
     // seguia iluminado Fravega). La accion abierta es lo que el usuario ve.
     lqaCurrentMenu() {
         // Leer el contador ata este calculo al render: cuando cambia la
@@ -288,19 +509,7 @@ patch(NavBar.prototype, {
         const actionId =
             this.lqaActionIdValue(this.lqaCurrentAction()?.id) ||
             this.lqaCurrentRouteActionId();
-        const fromAction = actionId
-            ? this.lqaFindMenuByAction(this.lqaPanelRootMenu(), actionId)
-            : null;
-        if (fromAction) {
-            return fromAction;
-        }
-        // Sin accion resoluble -- un menu que solo agrupa, una vista que no
-        // cuelga del sidebar -- el servicio sigue siendo la mejor pista.
-        try {
-            return this.menuService?.getCurrentMenu?.() || null;
-        } catch {
-            return null;
-        }
+        return this.lqaFindMenuByAction(this.lqaPanelRootMenu(), actionId);
     },
 
     // Gana el item mas profundo: un grupo puede abrir la misma accion que su
@@ -358,10 +567,14 @@ patch(NavBar.prototype, {
             this.lqaCurrentAction()?.id,
             this.lqaCurrentAction()?.action_id,
             this.lqaCurrentAction()?.actionId,
-            this.lqaCurrentRouteActionId(),
         ]
             .map((id) => this.lqaActionIdValue(id))
             .filter(Boolean);
+        // La URL cambia un instante despues que la pantalla: solo sirve si no
+        // hay accion, o el menu se queda en el area de donde se venia.
+        if (!currentActionIds.length && this.lqaCurrentRouteActionId()) {
+            currentActionIds.push(this.lqaCurrentRouteActionId());
+        }
         if (!currentIds.length && !currentActionIds.length) {
             return this.lqaActiveAreaFromAction(rootSections);
         }
@@ -470,15 +683,15 @@ patch(NavBar.prototype, {
         return match?.[1] ? Number(match[1]) : 0;
     },
 
-    lqaToggleSection(section) {
+    lqaToggleSection(section, level = 1) {
         // Colapsado los hijos no se ven, asi que tocar un grupo expande el
         // rail en vez de plegar algo invisible.
-        if (this.lqaNavigation.collapsed) {
+        if (this.lqaIsRail) {
             this.lqaToggleCollapsed();
             this.lqaNavigation.expanded[section.id] = true;
             return;
         }
-        this.lqaNavigation.expanded[section.id] = !this.lqaIsExpanded(section);
+        this.lqaNavigation.expanded[section.id] = !this.lqaIsExpanded(section, level);
     },
 
     // --- Rail colapsable ---------------------------------------------
@@ -645,13 +858,21 @@ patch(NavBar.prototype, {
         if (!menu?.actionID) {
             return;
         }
-        await this.actionService.doAction(menu.actionID, {
-            clearBreadcrumbs: true,
-            noEmptyTransition: true,
-            onActionReady: () => {
-                this.menuService.setCurrentMenu(menu);
-            },
-        });
+        this.lqaNavigation.pendingMenuId = menu.id;
+        try {
+            await this.actionService.doAction(menu.actionID, {
+                clearBreadcrumbs: true,
+                noEmptyTransition: true,
+                onActionReady: () => {
+                    this.menuService.setCurrentMenu(menu);
+                },
+            });
+        } finally {
+            // Si en el medio se toco otro item, la marca ya es del otro.
+            if (this.lqaNavigation.pendingMenuId === menu.id) {
+                this.lqaNavigation.pendingMenuId = 0;
+            }
+        }
         this.lqaCloseMobileSidebar();
     },
 });

@@ -18,7 +18,7 @@ Qué se puede hacer en cada sección del panel, con qué límites y quién puede
 
 ## Cómo se navega
 
-El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda.
+El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda. La pantalla abierta se ve como una pestaña unida al contenido. Al entrar se despliega solo el módulo en el que estás; los demás se abren con un clic. Abajo, en **Otras áreas**, se pasa directo de un área a otra sin volver al inicio.
 
 **Dashboard inicial.** Muestra cinco resúmenes, con lo de hoy, el total de 7 días y un gráfico por día (al señalar una barra, el número grande pasa a ser el de ese día). Cada tarjeta abre su sección.
 

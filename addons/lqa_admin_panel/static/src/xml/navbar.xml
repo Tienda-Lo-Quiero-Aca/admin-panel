@@ -19,9 +19,11 @@
             <aside
                 t-att-class="{
                     'o_lqa_sidebar': true,
-                    'is-mobile-open': lqaNavigation.mobileOpen
+                    'is-mobile-open': lqaNavigation.mobileOpen,
+                    'is-rail': lqaIsRail
                 }"
                 aria-label="Navegacion del panel"
+                t-ref="lqaSidebar"
             >
                 <div class="o_lqa_sidebar__brand">
                     <a
@@ -46,322 +48,46 @@
                     </button>
                 </div>
 
-                <nav class="o_lqa_sidebar__nav">
+                <nav class="o_lqa_sidebar__nav" t-ref="lqaNav">
                     <button
                         t-if="currentApp"
                         type="button"
-                        class="o_lqa_sidebar__home"
+                        class="o_lqa_sidebar__link is-level-1"
+                        title="Inicio"
                         t-on-click="lqaOpenPanelHome"
                     >
-                        <i class="fa fa-th-large"/>
-                        <span>Dashboard inicial</span>
+                        <span class="o_lqa_sidebar__tile"><i class="fa fa-home"/></span>
+                        <span class="o_lqa_sidebar__text">
+                            <strong>Inicio</strong>
+                            <small>Resumen del día</small>
+                        </span>
                     </button>
 
-                    <div
-                        class="o_lqa_sidebar__group"
-                        t-foreach="lqaSidebarSections"
-                        t-as="section"
-                        t-key="section.id"
-                    >
-                        <div
-                            t-if="section.childrenTree.length"
-                            class="o_lqa_sidebar__menu-row"
-                        >
-                            <button
-                                type="button"
-                                t-att-title="section.name"
-                                t-att-class="lqaItemClass(section, 'o_lqa_sidebar__group-toggle')"
-                                t-on-click="() => this.lqaToggleSection(section)"
-                            >
-                                <span>
-                                    <i
-                                        t-att-class="section.name === 'MercadoLibre'
-                                            ? 'fa fa-shopping-bag'
-                                            : section.name === 'Actualizador'
-                                                ? 'fa fa-refresh'
-                                            : section.name === 'Automeli'
-                                                ? 'fa fa-cubes'
-                                                : section.name === 'Retailers'
-                                                    ? 'fa fa-building-o'
-                                                    : section.name === 'Comercial'
-                                                        ? 'fa fa-briefcase'
-                                                    : section.name === 'Administracion'
-                                                        ? 'fa fa-calculator'
-                                                    : section.name === 'Configuracion'
-                                                        ? 'fa fa-sliders'
-                                                    : 'fa fa-folder-o'"
-                                    />
-                                    <t t-esc="section.name"/>
-                                </span>
-                                <i
-                                    t-att-class="lqaIsExpanded(section)
-                                        ? 'fa fa-chevron-up'
-                                        : 'fa fa-chevron-down'"
-                                />
-                            </button>
-                            <button
-                                t-if="lqaCanFavorite(section)"
-                                type="button"
-                                t-att-class="lqaIsFavorite(section)
-                                    ? 'o_lqa_sidebar__favorite is-favorite'
-                                    : 'o_lqa_sidebar__favorite'"
-                                t-att-title="lqaFavoriteTitle(section)"
-                                t-att-aria-label="lqaFavoriteTitle(section)"
-                                t-att-disabled="lqaNavigation.favoritePending[section.id]"
-                                t-on-click="(event) => this.lqaToggleFavorite(section, event)"
-                            >
-                                <i
-                                    t-att-class="lqaIsFavorite(section)
-                                        ? 'fa fa-star'
-                                        : 'fa fa-star-o'"
-                                />
-                            </button>
-                        </div>
+                    <t t-set="area" t-value="lqaSidebarArea"/>
+                    <p t-if="area" class="o_lqa_sidebar__caption" t-esc="lqaItemLabel(area)"/>
+                    <t t-if="lqaAreaHasOwnEntry" t-call="lqa_admin_panel.SidebarItem">
+                        <t t-set="item" t-value="area"/>
+                        <t t-set="level" t-value="1"/>
+                        <t t-set="entry" t-value="true"/>
+                    </t>
+                    <t t-foreach="lqaSidebarSections" t-as="section" t-key="section.id">
+                        <t t-call="lqa_admin_panel.SidebarItem">
+                            <t t-set="item" t-value="section"/>
+                            <t t-set="level" t-value="1"/>
+                            <t t-set="entry" t-value="false"/>
+                        </t>
+                    </t>
 
-                        <div
-                            class="o_lqa_sidebar__children"
-                            t-if="section.childrenTree.length and lqaIsExpanded(section)"
-                        >
-                            <div
-                                t-foreach="section.childrenTree"
-                                t-as="child"
-                                t-key="child.id"
-                                class="o_lqa_sidebar__child"
-                            >
-                                <div
-                                    t-if="child.childrenTree.length"
-                                    class="o_lqa_sidebar__menu-row"
-                                >
-                                    <button
-                                        type="button"
-                                        t-att-title="child.name"
-                                t-att-class="lqaItemClass(child, 'o_lqa_sidebar__child-toggle')"
-                                        t-on-click="() => this.lqaToggleSection(child)"
-                                    >
-                                        <span>
-                                            <i
-                                                t-att-class="child.name === 'Catalogo'
-                                                    ? 'fa fa-th'
-                                                       : child.name === 'Marketplaces'
-                                                        ? 'fa fa-shopping-cart'
-                                                        : child.name === 'Google Merchant'
-                                                            ? 'fa fa-google'
-                                                        : child.name === 'Publicador'
-                                                            ? 'fa fa-cloud-upload'
-                                                        : child.name === 'Contable'
-                                                            ? 'fa fa-calculator'
-                                                        : child.name === 'Clientes'
-                                                            ? 'fa fa-users'
-                                                        : child.name === 'MercadoLibre'
-                                                            ? 'fa fa-shopping-bag'
-                                                        : child.name === 'Automeli'
-                                                            ? 'fa fa-cubes'
-                                                        : child.name === 'Retailers'
-                                                            ? 'fa fa-building-o'
-                                                        : 'fa fa-folder-o'"
-                                            />
-                                            <t t-esc="child.name"/>
-                                        </span>
-                                        <i
-                                            t-att-class="lqaIsExpanded(child)
-                                                ? 'fa fa-chevron-up'
-                                                : 'fa fa-chevron-down'"
-                                        />
-                                    </button>
-                                    <button
-                                        t-if="lqaCanFavorite(child)"
-                                        type="button"
-                                        t-att-class="lqaIsFavorite(child)
-                                            ? 'o_lqa_sidebar__favorite is-favorite'
-                                            : 'o_lqa_sidebar__favorite'"
-                                        t-att-title="lqaFavoriteTitle(child)"
-                                        t-att-aria-label="lqaFavoriteTitle(child)"
-                                        t-att-disabled="lqaNavigation.favoritePending[child.id]"
-                                        t-on-click="(event) => this.lqaToggleFavorite(child, event)"
-                                    >
-                                        <i
-                                            t-att-class="lqaIsFavorite(child)
-                                                ? 'fa fa-star'
-                                                : 'fa fa-star-o'"
-                                        />
-                                    </button>
-                                </div>
-                                <div
-                                    t-if="child.childrenTree.length and lqaIsExpanded(child)"
-                                    class="o_lqa_sidebar__grandchildren"
-                                >
-                                    <div
-                                        t-foreach="child.childrenTree"
-                                        t-as="grandchild"
-                                        t-key="grandchild.id"
-                                        class="o_lqa_sidebar__grandchild"
-                                    >
-                                        <div class="o_lqa_sidebar__menu-row">
-                                            <button
-                                                t-if="grandchild.childrenTree.length"
-                                                type="button"
-                                                t-att-title="grandchild.name"
-                                t-att-class="lqaItemClass(grandchild, 'o_lqa_sidebar__grandchild-toggle')"
-                                                t-on-click="() => this.lqaToggleSection(grandchild)"
-                                            >
-                                                <span>
-                                                    <i
-                                                        t-att-class="grandchild.name === 'Google Merchant'
-                                                            ? 'fa fa-google'
-                                                            : 'fa fa-folder-o'"
-                                                    />
-                                                    <t t-esc="grandchild.name"/>
-                                                </span>
-                                                <i
-                                                    t-att-class="lqaIsExpanded(grandchild)
-                                                        ? 'fa fa-chevron-up'
-                                                        : 'fa fa-chevron-down'"
-                                                />
-                                            </button>
-                                            <button
-                                                t-if="!grandchild.childrenTree.length"
-                                                type="button"
-                                                t-att-title="grandchild.name"
-                                t-att-class="lqaItemClass(grandchild, 'o_lqa_sidebar__menu-link')"
-                                                t-on-click="() => this.lqaSelectMenu(grandchild)"
-                                            >
-                                                <span t-esc="grandchild.name"/>
-                                            </button>
-                                            <button
-                                                t-if="lqaCanFavorite(grandchild)"
-                                                type="button"
-                                                t-att-class="lqaIsFavorite(grandchild)
-                                                    ? 'o_lqa_sidebar__favorite is-favorite'
-                                                    : 'o_lqa_sidebar__favorite'"
-                                                t-att-title="lqaFavoriteTitle(grandchild)"
-                                                t-att-aria-label="lqaFavoriteTitle(grandchild)"
-                                                t-att-disabled="lqaNavigation.favoritePending[grandchild.id]"
-                                                t-on-click="(event) => this.lqaToggleFavorite(grandchild, event)"
-                                            >
-                                                <i
-                                                    t-att-class="lqaIsFavorite(grandchild)
-                                                        ? 'fa fa-star'
-                                                        : 'fa fa-star-o'"
-                                                />
-                                            </button>
-                                        </div>
-                                        <div
-                                            t-if="grandchild.childrenTree.length and lqaIsExpanded(grandchild)"
-                                            class="o_lqa_sidebar__greatgrandchildren"
-                                        >
-                                            <div
-                                                t-foreach="grandchild.childrenTree"
-                                                t-as="greatgrandchild"
-                                                t-key="greatgrandchild.id"
-                                                class="o_lqa_sidebar__menu-row"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    t-att-title="greatgrandchild.name"
-                                t-att-class="lqaItemClass(greatgrandchild, 'o_lqa_sidebar__menu-link')"
-                                                    t-on-click="() => this.lqaSelectMenu(greatgrandchild)"
-                                                >
-                                                    <span t-esc="greatgrandchild.name"/>
-                                                </button>
-                                                <button
-                                                    t-if="lqaCanFavorite(greatgrandchild)"
-                                                    type="button"
-                                                    t-att-class="lqaIsFavorite(greatgrandchild)
-                                                        ? 'o_lqa_sidebar__favorite is-favorite'
-                                                        : 'o_lqa_sidebar__favorite'"
-                                                    t-att-title="lqaFavoriteTitle(greatgrandchild)"
-                                                    t-att-aria-label="lqaFavoriteTitle(greatgrandchild)"
-                                                    t-att-disabled="lqaNavigation.favoritePending[greatgrandchild.id]"
-                                                    t-on-click="(event) => this.lqaToggleFavorite(greatgrandchild, event)"
-                                                >
-                                                    <i
-                                                        t-att-class="lqaIsFavorite(greatgrandchild)
-                                                            ? 'fa fa-star'
-                                                            : 'fa fa-star-o'"
-                                                    />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div
-                                    t-if="!child.childrenTree.length"
-                                    class="o_lqa_sidebar__menu-row"
-                                >
-                                    <button
-                                        type="button"
-                                        t-att-title="child.name"
-                                t-att-class="lqaItemClass(child, 'o_lqa_sidebar__menu-link')"
-                                        t-on-click="() => this.lqaSelectMenu(child)"
-                                    >
-                                        <i t-if="lqaLeafIcon(child)" t-att-class="lqaLeafIcon(child)"/>
-                                        <span t-esc="child.name"/>
-                                    </button>
-                                    <button
-                                        t-if="lqaCanFavorite(child)"
-                                        type="button"
-                                        t-att-class="lqaIsFavorite(child)
-                                            ? 'o_lqa_sidebar__favorite is-favorite'
-                                            : 'o_lqa_sidebar__favorite'"
-                                        t-att-title="lqaFavoriteTitle(child)"
-                                        t-att-aria-label="lqaFavoriteTitle(child)"
-                                        t-att-disabled="lqaNavigation.favoritePending[child.id]"
-                                        t-on-click="(event) => this.lqaToggleFavorite(child, event)"
-                                    >
-                                        <i
-                                            t-att-class="lqaIsFavorite(child)
-                                                ? 'fa fa-star'
-                                                : 'fa fa-star-o'"
-                                        />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div
-                            t-if="!section.childrenTree.length"
-                            class="o_lqa_sidebar__menu-row"
-                        >
-                            <button
-                                type="button"
-                                t-att-title="section.name"
-                                t-att-class="lqaItemClass(section, 'o_lqa_sidebar__single')"
-                                t-on-click="() => this.lqaSelectMenu(section)"
-                            >
-                                <i
-                                    t-att-class="section.name === 'Dashboard'
-                                        ? 'fa fa-line-chart'
-                                        : section.name === 'Clientes'
-                                            ? 'fa fa-users'
-                                        : section.name === 'Xubio'
-                                            ? 'fa fa-exchange'
-                                        : section.name === 'Usuarios'
-                                            ? 'fa fa-users'
-                                        : section.name === 'Configuracion'
-                                            ? 'fa fa-sliders'
-                                        : 'fa fa-cog'"
-                                />
-                                <span t-esc="section.name"/>
-                            </button>
-                            <button
-                                t-if="lqaCanFavorite(section)"
-                                type="button"
-                                t-att-class="lqaIsFavorite(section)
-                                    ? 'o_lqa_sidebar__favorite is-favorite'
-                                    : 'o_lqa_sidebar__favorite'"
-                                t-att-title="lqaFavoriteTitle(section)"
-                                t-att-aria-label="lqaFavoriteTitle(section)"
-                                t-att-disabled="lqaNavigation.favoritePending[section.id]"
-                                t-on-click="(event) => this.lqaToggleFavorite(section, event)"
-                            >
-                                <i
-                                    t-att-class="lqaIsFavorite(section)
-                                        ? 'fa fa-star'
-                                        : 'fa fa-star-o'"
-                                />
-                            </button>
-                        </div>
-                    </div>
+                    <t t-if="area and lqaOtherAreas.length">
+                        <p class="o_lqa_sidebar__caption">Otras áreas</p>
+                        <t t-foreach="lqaOtherAreas" t-as="other" t-key="other.id">
+                            <t t-call="lqa_admin_panel.SidebarItem">
+                                <t t-set="item" t-value="other"/>
+                                <t t-set="level" t-value="1"/>
+                                <t t-set="entry" t-value="true"/>
+                            </t>
+                        </t>
+                    </t>
                 </nav>
 
                 <div class="o_lqa_sidebar__footer">
@@ -400,5 +126,68 @@
                 t-on-click="lqaCloseMobileSidebar"
             />
         </xpath>
+    </t>
+    <!-- Un item del menu y, si tiene, sus hijos. "entry" es un area que se abre
+         como pantalla: no despliega lo que tiene adentro. -->
+    <t t-name="lqa_admin_panel.SidebarItem">
+        <t t-set="isGroup" t-value="!entry and item.childrenTree.length > 0"/>
+        <t t-set="isOpen" t-value="isGroup and !lqaIsRail and lqaIsExpanded(item, level)"/>
+        <t t-set="isActive" t-value="lqaIsActiveItem(item, entry, isOpen)"/>
+        <div
+            t-attf-class="o_lqa_sidebar__row is-level-{{level}}"
+            t-att-class="{'is-active': isActive}"
+        >
+            <span t-if="isActive" class="o_lqa_sidebar__notch"/>
+            <button
+                type="button"
+                t-attf-class="o_lqa_sidebar__link is-level-{{level}}"
+                t-att-class="{
+                    'is-active': isActive,
+                    'has-current': !entry and lqaHasCurrentMenu(item),
+                    'is-open': isOpen
+                }"
+                t-att-title="lqaItemLabel(item, entry)"
+                t-att-aria-current="isActive and !isGroup ? 'page' : undefined"
+                t-att-aria-expanded="isGroup ? (isOpen ? 'true' : 'false') : undefined"
+                t-on-click="() => isGroup ? this.lqaToggleSection(item, level) : this.lqaSelectMenu(item)"
+            >
+                <span t-if="level === 1" class="o_lqa_sidebar__tile">
+                    <img t-if="lqaItemMark(item)" t-att-src="lqaItemMark(item)" alt=""/>
+                    <i t-else="" t-att-class="lqaItemIcon(item)"/>
+                </span>
+                <i t-if="level === 2" t-att-class="'o_lqa_sidebar__glyph ' + lqaItemIcon(item)"/>
+                <span class="o_lqa_sidebar__text">
+                    <strong t-esc="lqaItemLabel(item, entry)"/>
+                    <small
+                        t-if="level === 1 and lqaItemHint(item, entry)"
+                        t-esc="lqaItemHint(item, entry)"
+                    />
+                </span>
+                <i t-if="isGroup" class="o_lqa_sidebar__chevron fa fa-angle-down"/>
+            </button>
+            <button
+                t-if="!entry and lqaCanFavorite(item)"
+                type="button"
+                class="o_lqa_sidebar__favorite"
+                t-att-class="{'is-favorite': lqaIsFavorite(item), 'is-group': isGroup}"
+                t-att-title="lqaFavoriteTitle(item)"
+                t-att-aria-label="lqaFavoriteTitle(item)"
+                t-att-aria-pressed="lqaIsFavorite(item) ? 'true' : 'false'"
+                t-att-disabled="lqaNavigation.favoritePending[item.id]"
+                t-on-click="(event) => this.lqaToggleFavorite(item, event)"
+            >
+                <i t-att-class="lqaIsFavorite(item) ? 'fa fa-star' : 'fa fa-star-o'"/>
+            </button>
+        </div>
+        <div t-if="isOpen" t-attf-class="o_lqa_sidebar__children is-level-{{level}}">
+            <t t-set="childLevel" t-value="level + 1"/>
+            <t t-foreach="item.childrenTree" t-as="child" t-key="child.id">
+                <t t-call="lqa_admin_panel.SidebarItem">
+                    <t t-set="item" t-value="child"/>
+                    <t t-set="level" t-value="childLevel"/>
+                    <t t-set="entry" t-value="false"/>
+                </t>
+            </t>
+        </div>
     </t>
 </templates>
