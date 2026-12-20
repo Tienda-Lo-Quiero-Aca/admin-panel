@@ -39,6 +39,15 @@
                 Marcá una sección con la estrella del menú para tenerla acá.
             </p>
 
+            <div t-if="failureAlert" class="o_lqa_home__alert" role="alert">
+                <span class="o_lqa_home__alerticon" aria-hidden="true"><i class="fa fa-exclamation"/></span>
+                <span class="o_lqa_home__alerttext">
+                    <strong t-esc="failureAlert.title"/>
+                    <small>En las últimas 24 horas. <t t-esc="failureAlert.detail"/></small>
+                </span>
+                <button type="button" t-on-click="() => this.openFailures()">Ver fallas</button>
+            </div>
+
             <section t-foreach="workAreas" t-as="area" t-key="area.code" class="o_lqa_home__area">
                 <div class="o_lqa_home__areahead">
                     <h2 t-esc="area.name"/>
@@ -59,7 +68,7 @@
                         t-foreach="tiles(area)"
                         t-as="tile"
                         t-key="tile.code"
-                        t-att-class="{ 'o_lqa_home__tile': true, 'is-hero': tile.hero, 'is-wide': tile.wide }"
+                        t-att-class="{ 'o_lqa_home__tile': true, 'is-hero': tile.hero, 'is-wide': tile.wide, 'is-full': tile.full, 'is-alert': tile.alert }"
                         t-attf-class="is-{{tile.code}}"
                     >
                         <button type="button" class="o_lqa_home__tilehead" t-on-click="() => this.openTile(tile)">
@@ -86,7 +95,7 @@
                                     </p>
                                     <p class="o_lqa_home__total">
                                         <strong t-esc="tile.total"/>
-                                        en 7 días
+                                        <t t-esc="' ' + tile.totalLabel"/>
                                     </p>
                                 </div>
                                 <div
@@ -102,6 +111,14 @@
                                         <small t-esc="bar.today ? 'hoy' : bar.day"/>
                                     </span>
                                 </div>
+                                <ul t-if="tile.items and tile.items.length" class="o_lqa_home__failed" aria-label="Sin actualizar">
+                                    <li t-foreach="tile.items" t-as="item" t-key="item.item">
+                                        <button type="button" t-on-click="() => this.openFailures(item.item)">
+                                            <strong t-esc="item.item"/>
+                                            <small><t t-if="item.sku"><t t-esc="item.sku"/> · </t><t t-esc="shortError(item.error)"/></small>
+                                        </button>
+                                    </li>
+                                </ul>
                             </div>
                             <p class="o_lqa_home__note" t-att-title="tile.staleError" t-esc="tile.note"/>
                         </t>

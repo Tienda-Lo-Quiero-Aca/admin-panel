@@ -20,7 +20,7 @@ Qué se puede hacer en cada sección del panel, con qué límites y quién puede
 
 El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda. La pantalla abierta se ve como una pestaña unida al contenido. Al entrar se despliega solo el módulo en el que estás; los demás se abren con un clic. Abajo, en **Otras áreas**, se pasa directo de un área a otra sin volver al inicio.
 
-**Dashboard inicial.** Muestra cinco resúmenes, con lo de hoy, el total de 7 días y un gráfico por día (al señalar una barra, el número grande pasa a ser el de ese día). Cada tarjeta abre su sección.
+**Dashboard inicial.** Muestra seis resúmenes. Cinco traen lo de hoy, el total de 7 días y un gráfico por día (al señalar una barra, el número grande pasa a ser el de ese día). Cada tarjeta abre su sección.
 
 | Resumen | Qué cuenta |
 |---|---|
@@ -28,7 +28,10 @@ El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli 
 | **Órdenes de Frávega** | Las órdenes por fecha de compra, incluidas las canceladas. |
 | **Publicaciones nuevas en Frávega** | Las que quedaron publicadas, en el día en que se lanzó la tanda desde el Publicador. |
 | **Facturas emitidas** | Las facturas de Xubio por fecha de comprobante, incluidas las licuadas. Salen de la copia de Madre, que puede tardar en actualizarse. |
+| **Fallas al actualizar en Mercado Libre** | Las publicaciones que el Actualizador intentó actualizar sin éxito en las últimas 24 horas, con una barra por hora, y cuántas **siguen sin actualizarse**: no hubo un resultado bueno después de la falla, y ya agotó los reintentos o pasaron 10 minutos. El resto se recuperó solo al reintentar. Sale de los logs de Datadog. |
 | **Licuadas emitidas** | Las facturas con entrega en el día emitidas desde el panel: en lote (con CAE y envío a Mercado Libre) o de a una. |
+
+Mientras haya publicaciones que siguen sin actualizarse, arriba de todo aparece un **aviso** con cuántas son y un botón a Auditoría, ya filtrada. Es aparte de la alerta que sale en cualquier pantalla, que avisa solo cuando se agotan los reintentos.
 
 Los números se actualizan solos cada 5 minutos, o al tocar el botón ↻. Si un servicio falla, su tarjeta sigue mostrando el último dato y aclara de qué hora es; si todavía no había ninguno, dice "Sin datos".
 

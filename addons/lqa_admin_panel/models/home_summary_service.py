@@ -1,4 +1,5 @@
-"""Resumenes del dashboard inicial: cinco contadores de los ultimos 7 dias."""
+"""Resumenes del dashboard inicial: contadores de los ultimos 7 dias y las
+fallas del Actualizador de las ultimas 24 horas."""
 
 import logging
 import time
@@ -13,6 +14,7 @@ from odoo import _, api, models
 from odoo.exceptions import AccessError, UserError
 
 from .http_errors import describe_request_exception, log_http_failure, http_timeout
+from .updater_service import MLA
 
 _logger = logging.getLogger(__name__)
 
@@ -38,6 +40,14 @@ class LqaHomeSummaryService(models.AbstractModel):
     ORDERS_PAGE = 200
     ORDERS_MAX_PAGES = 10
     RUNS_MAX = 40
+    HOURS = 24
+    # El Actualizador reintenta en el minuto: mientras tanto no es una falla.
+    FAILURE_GRACE = 10 * 60
+    FAILURE_PAGES = 5
+    # Cada consulta lleva la lista de MLAs en el texto: de a 50.
+    RECOVERY_CHUNK = 50
+    RECOVERY_CHUNKS = 6
+    FAILURE_ITEMS = 5
 
     @api.model
     def get_summary(self, force=False):
@@ -79,6 +89,7 @@ class LqaHomeSummaryService(models.AbstractModel):
             "publications": self._publications,
             "invoices": self._invoices,
             "licuadas": self._licuadas,
+            "failures": self._failures,
         }
         metrics, plans = {}, {}
         for name, builder in builders.items():
@@ -353,6 +364,116 @@ class LqaHomeSummaryService(models.AbstractModel):
             lambda batch_id=batch_id, saved=saved: fetch(batch_id, saved)
             for batch_id, _day, saved in running
         ], build
+
+    def _failures(self, _days):
+        """Publicaciones con algun intento fallido en Mercado Libre en las
+        ultimas 24 horas, y cuantas siguen sin actualizarse.
+
+        Una sigue sin actualizarse si despues de su ultima falla no hubo un
+        resultado bueno, y ya agoto los reintentos o pasaron 10 minutos.
+        """
+        updater = self.env["lqa.updater.service"]
+        config = updater._datadog_config()
+        if not config["api_key"] or not config["app_key"]:
+            raise UserError(_("Falta conectar Datadog en Ajustes."))
+        headers = {
+            "DD-API-KEY": config["api_key"],
+            "DD-APPLICATION-KEY": config["app_key"],
+        }
+        url = config["url"] + "/api/v2/logs/events/search"
+        service = updater.DATADOG_SERVICE
+        failed_log, result_log = updater.FAILED_LOG, updater.RESULT_LOG
+        audit_row = updater._audit_row
+        now = datetime.now(UTC)
+        # Horas enteras: la ultima es la que esta corriendo.
+        first = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=self.HOURS - 1)
+        hours = [first + timedelta(hours=back) for back in range(self.HOURS)]
+        to_ms = int(now.timestamp() * 1000)
+
+        def search(query, since):
+            """(filas de la mas nueva a la mas vieja, quedo algo afuera)."""
+            rows, cursor = [], None
+            for _page in range(self.FAILURE_PAGES):
+                page = {"limit": 1000}
+                if cursor:
+                    page["cursor"] = cursor
+                found = self._request("POST", url, headers, payload={
+                    "filter": {
+                        "query": f"service:{service} {query}",
+                        "from": str(since),
+                        "to": str(to_ms),
+                    },
+                    "sort": "-timestamp",
+                    "page": page,
+                })
+                rows += [audit_row(log) for log in found.get("data") or []]
+                cursor = ((found.get("meta") or {}).get("page") or {}).get("after")
+                if not cursor:
+                    return rows, False
+            return rows, True
+
+        def when(row):
+            return datetime.fromisoformat(str(row["date"]).replace("Z", "+00:00"))
+
+        def fetch():
+            rows, partial = search(failed_log, int(first.timestamp() * 1000))
+            last, exhausted, per_hour = {}, set(), [set() for _hour in hours]
+            for row in rows:
+                item = row["classic_id"]
+                if not MLA.match(item or "") or not row["date"]:
+                    continue
+                last.setdefault(item, row)
+                if (row["attempt"] or 0) >= (row["max_attempts"] or 1):
+                    exhausted.add(item)
+                slot = int((when(row) - first).total_seconds() // 3600)
+                if 0 <= slot < self.HOURS:
+                    per_hour[slot].add(item)
+
+            items = list(last)
+            checked = items[: self.RECOVERY_CHUNK * self.RECOVERY_CHUNKS]
+            partial = partial or len(checked) < len(items)
+            recovered = {}
+            for start in range(0, len(checked), self.RECOVERY_CHUNK):
+                chunk = checked[start:start + self.RECOVERY_CHUNK]
+                joined = " OR ".join(chunk)
+                since = min(when(last[item]) for item in chunk)
+                found, cut = search(
+                    f"{result_log} (@classicItemId:({joined}) OR @classic.itemId:({joined}))",
+                    int(since.timestamp() * 1000),
+                )
+                partial = partial or cut
+                for row in found:
+                    recovered.setdefault(row["classic_id"], row["date"])
+
+            pending, retrying = [], 0
+            for item in checked:
+                failure = last[item]
+                if item in recovered and when({"date": recovered[item]}) > when(failure):
+                    continue
+                if item in exhausted or (now - when(failure)).total_seconds() > self.FAILURE_GRACE:
+                    pending.append(failure)
+                else:
+                    retrying += 1
+            return {
+                "values": [len(found) for found in per_hour],
+                "hours": [hour.isoformat() for hour in hours],
+                "total": len(items),
+                "pending": len(pending),
+                "retrying": retrying,
+                "recovered": len(checked) - len(pending) - retrying,
+                "partial": partial,
+                "items": [
+                    {
+                        "item": row["classic_id"],
+                        "sku": row["sku"],
+                        "date": row["date"],
+                        "error": row["error"],
+                    }
+                    for row in pending[: self.FAILURE_ITEMS]
+                ],
+            }
+
+        return [fetch], lambda results: results[0]
 
     # ------------------------------------------------------------ fechas
 

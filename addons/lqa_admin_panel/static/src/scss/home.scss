@@ -316,6 +316,18 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
         --c: #0f93ad;
     }
 
+    // Rojo: son intentos fallidos, aunque despues se hayan recuperado.
+    &.is-failures {
+        --c: #d9485a;
+        min-height: 0;
+        grid-column: 1 / -1;
+    }
+
+    &.is-alert {
+        background: #fff7f7;
+        box-shadow: inset 0 0 0 1px #f4c7cd, $hm-shadow;
+    }
+
     &.is-hero,
     &.is-wide {
         grid-column: span 2;
@@ -402,7 +414,8 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     margin-top: 14px;
 
     .is-hero &,
-    .is-wide & {
+    .is-wide &,
+    .is-full & {
         align-items: flex-end;
         flex-direction: row;
         gap: 28px;
@@ -451,6 +464,10 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     .is-wide & {
         flex: 1 1 50%;
     }
+
+    .is-full & {
+        flex: 0 0 260px;
+    }
 }
 
 .o_lqa_home__bars {
@@ -465,6 +482,28 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     .is-wide & {
         height: 132px;
         flex: 1 1 50%;
+    }
+
+    .is-full & {
+        height: 104px;
+        flex: 1 1 auto;
+    }
+
+    // 24 barras: mas finas y con las etiquetas sin cortar.
+    .is-full & i {
+        width: 58%;
+        max-width: 14px;
+    }
+
+    // Las etiquetas no ensanchan su columna.
+    .is-full & > span {
+        min-width: 0;
+    }
+
+    // Con etiqueta o sin ella, todas las barras arrancan a la misma altura.
+    .is-full & small {
+        height: 16px;
+        white-space: nowrap;
     }
 
     > span {
@@ -504,6 +543,124 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     .is-active small {
         color: inherit;
         font-weight: 700;
+    }
+}
+
+.o_lqa_home__failed {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 0 0 280px;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    button {
+        display: block;
+        width: 100%;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: inset 0 0 0 1px #f4c7cd;
+        transition: background-color 0.15s ease;
+
+        &:hover {
+            background: #fdeef0;
+        }
+    }
+
+    strong,
+    small {
+        display: block;
+        overflow: hidden;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    strong {
+        font-size: 13.5px;
+        font-weight: 650;
+    }
+
+    small {
+        color: $hm-muted;
+        font-size: 12px;
+    }
+}
+
+// ------------------------------------------------------------ aviso de fallas
+
+.o_lqa_home__alert {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 24px;
+    padding: 14px 16px 14px 14px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #f4c7cd, $hm-shadow;
+    animation: o_lqa_home_in 0.4s $hm-ease both;
+
+    button {
+        flex: none;
+        min-height: 38px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: #d02f3f;
+        color: #fff;
+        font-weight: 650;
+        transition: background-color 0.15s ease, transform 0.12s ease-out;
+
+        &:hover {
+            background: #b0232f;
+        }
+
+        &:active {
+            transform: scale(0.97);
+        }
+    }
+}
+
+.o_lqa_home .o_lqa_home__alert button {
+    color: #fff;
+}
+
+.o_lqa_home__alerticon {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    place-items: center;
+    border-radius: 50%;
+    background: #fdeaec;
+    color: #d02f3f;
+    font-size: 17px;
+}
+
+.o_lqa_home__alerttext {
+    min-width: 0;
+    flex: 1;
+
+    strong,
+    small {
+        display: block;
+        line-height: 1.4;
+    }
+
+    strong {
+        font-size: 15px;
+        font-weight: 680;
+    }
+
+    small {
+        overflow: hidden;
+        color: $hm-muted;
+        font-size: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }
 
@@ -923,6 +1080,14 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
     .o_lqa_home__grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .is-full .o_lqa_home__data {
+        flex-wrap: wrap;
+    }
+
+    .o_lqa_home__failed {
+        flex-basis: 100%;
+    }
 }
 
 // Con el menu lateral oculto, su boton ocupa la esquina.
@@ -1004,17 +1169,43 @@ body.o_web_client:has(.o_lqa_dashboard.is-root-dashboard) > .o_action_manager {
         }
     }
 
+    .o_lqa_home__alert {
+        flex-wrap: wrap;
+
+        button {
+            width: 100%;
+            text-align: center;
+        }
+    }
+
+    .o_lqa_home__alerttext small {
+        white-space: normal;
+    }
+
     .o_lqa_home__data,
     .is-hero .o_lqa_home__data,
-    .is-wide .o_lqa_home__data {
+    .is-wide .o_lqa_home__data,
+    .is-full .o_lqa_home__data {
         align-items: stretch;
         flex-direction: column;
         gap: 14px;
     }
 
+    .is-full .o_lqa_home__data {
+        flex-wrap: nowrap;
+    }
+
+    .o_lqa_home__figures,
+    .o_lqa_home__failed,
+    .is-full .o_lqa_home__figures,
+    .is-full .o_lqa_home__failed {
+        flex: none;
+    }
+
     .o_lqa_home__bars,
     .is-hero .o_lqa_home__bars,
-    .is-wide .o_lqa_home__bars {
+    .is-wide .o_lqa_home__bars,
+    .is-full .o_lqa_home__bars {
         height: 96px;
         flex: none;
     }
