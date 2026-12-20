@@ -1,6 +1,7 @@
 import json
+from datetime import timedelta
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class LqaMercadolibreSelectionFolder(models.Model):
@@ -135,6 +136,35 @@ class LqaMercadolibreCatalogQuery(models.Model):
     error_message = fields.Text(readonly=True)
     started_at = fields.Datetime(readonly=True)
     finished_at = fields.Datetime(readonly=True)
+    total_key = fields.Text(
+        readonly=True,
+        help="El filtro sin pagina ni orden: lo que define cuantas hay.",
+    )
+    total_count = fields.Integer(readonly=True)
+    total_known = fields.Boolean(readonly=True)
+    total_pending = fields.Boolean(readonly=True)
+    total_at = fields.Datetime(readonly=True)
+
+    @api.autovacuum
+    def _gc_old_queries(self):
+        # Cada consulta guarda su pagina entera (unos 120 KB) y solo sirve
+        # para no repetirla: pasado un dia nadie la vuelve a leer.
+        self.sudo().search(
+            [("create_date", "<", fields.Datetime.now() - timedelta(days=2))],
+            limit=5000,
+        ).unlink()
+
+
+class LqaMercadolibreCatalogView(models.Model):
+    _name = "lqa.mercadolibre.catalog.view"
+    _description = "Vista guardada del catalogo MercadoLibre"
+    _order = "name, id"
+
+    user_id = fields.Many2one(
+        "res.users", required=True, index=True, ondelete="cascade"
+    )
+    name = fields.Char(required=True)
+    filters_json = fields.Text(required=True, default="{}")
 
 
 class LqaMercadolibreCatalogExport(models.Model):

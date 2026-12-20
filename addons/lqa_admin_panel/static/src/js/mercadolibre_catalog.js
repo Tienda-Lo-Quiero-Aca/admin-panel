@@ -1,6 +1,15 @@
 /** @odoo-module **/
 
-import { Component, onWillStart, onWillUnmount, useState } from "@odoo/owl";
+import {
+    Component,
+    markRaw,
+    onMounted,
+    onPatched,
+    onWillStart,
+    onWillUnmount,
+    useRef,
+    useState,
+} from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 
@@ -100,6 +109,152 @@ const EXPORT_DISMISSED_KEY = "lqa_meli_export_dismissed";
 // Igual que EXPORT_MAX_PARTS del servidor.
 const MAX_EXPORT_PARTS = 50;
 const VIEW_KEY = "lqa_meli_catalog_view";
+const COLUMNS_KEY = "lqa_meli_catalog_columns";
+const FILTERS_KEY = "lqa_meli_catalog_filters";
+
+// Columnas de la tabla. sort es el nombre del orden en Catalog Sync.
+const TABLE_COLUMNS = [
+    { id: "status", label: "Estado", sort: "status" },
+    { id: "listing", label: "Tipo", sort: "listingTypeId" },
+    { id: "price", label: "Precio", sort: "price", num: true },
+    { id: "stock", label: "Stock", sort: "availableQuantity", num: true },
+    { id: "revenue", label: "Facturación", sort: "revenue", num: true },
+    { id: "orders", label: "Órdenes", sort: "ordersCount", num: true },
+    { id: "units", label: "Unidades", sort: "unitsSold", num: true },
+    { id: "visits", label: "Visitas", sort: "totalVisits", num: true },
+    { id: "conversion", label: "Conversión", sort: "orderConversionRate", num: true },
+    { id: "ticket", label: "Ticket prom.", sort: "avgTicket", num: true },
+    { id: "lastOrder", label: "Última venta", sort: "lastOrderDate" },
+    { id: "created", label: "Publicada", sort: "dateCreated" },
+];
+const DEFAULT_COLUMNS = ["status", "price", "stock", "revenue", "orders", "visits", "conversion"];
+
+const daysAgo = (days) => {
+    const date = new Date(Date.now() - days * 86400000);
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+// Preguntas frecuentes ya armadas. filters es una funcion por las fechas.
+const QUICK_VIEWS = [
+    {
+        id: "top",
+        label: "Más facturan",
+        icon: "fa-trophy",
+        hint: "Todo el catálogo, ordenado por facturación",
+        filters: () => ({}),
+    },
+    {
+        id: "out",
+        label: "Vendían, sin stock",
+        icon: "fa-battery-empty",
+        hint: "Publicaciones pausadas sin stock que ya tuvieron ventas",
+        filters: () => ({ status: "paused", hasOrders: "true", maxAvailableQuantity: "0" }),
+    },
+    {
+        id: "low",
+        label: "Últimas unidades",
+        icon: "fa-hourglass-end",
+        hint: "Activas con ventas y entre 1 y 3 unidades",
+        filters: () => ({
+            status: "active",
+            hasOrders: "true",
+            minAvailableQuantity: "1",
+            maxAvailableQuantity: "3",
+        }),
+    },
+    {
+        id: "cold",
+        label: "Visitas sin ventas",
+        icon: "fa-eye",
+        hint: "Activas con 100 visitas o más que todavía no vendieron",
+        filters: () => ({ status: "active", hasOrders: "false", minVisits: "100", sortBy: "totalVisits" }),
+    },
+    {
+        id: "convert",
+        label: "Convierten bien",
+        icon: "fa-bolt",
+        hint: "Activas con 50 visitas o más y conversión desde 2%",
+        filters: () => ({
+            status: "active",
+            minVisits: "50",
+            minOrderConversionRate: "2",
+            sortBy: "orderConversionRate",
+        }),
+    },
+    {
+        id: "new",
+        label: "Nuevas",
+        icon: "fa-calendar-plus-o",
+        hint: "Publicadas en los últimos 7 días",
+        filters: () => ({ createdFrom: daysAgo(7), sortBy: "dateCreated" }),
+    },
+];
+
+// Paginas ya vistas en esta pestaña del navegador: volver a una es inmediato,
+// y al entrar de nuevo a la pantalla se ve lo ultimo mientras se actualiza.
+const pageCache = new Map();
+const PAGE_CACHE_SIZE = 25;
+const PAGE_FRESH_MS = 5 * 60 * 1000;
+// Solo se pide por adelantado la pagina siguiente si la consulta es liviana.
+const PREFETCH_MAX_SECONDS = 5;
+const POLL_STEPS = [350, 450, 600, 800, 1000, 1500, 2000];
+
+const pageKey = (filters) =>
+    JSON.stringify(
+        Object.keys(defaultFilters())
+            .map((key) => [key, String(filters[key] ?? "").trim()])
+            .filter(([, value]) => value)
+    );
+
+// Crear un Intl.NumberFormat por celda hacia lenta cada seleccion: se arman
+// una sola vez por moneda y tipo.
+const formatters = new Map();
+function cachedFormat(kind, key, build) {
+    const id = `${kind}:${key}`;
+    if (!formatters.has(id)) {
+        formatters.set(id, build());
+    }
+    return formatters.get(id);
+}
+const integerFormat = new Intl.NumberFormat("es-AR");
+const percentFormat = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+const dayFormat = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+function readJson(storage, key) {
+    try {
+        return JSON.parse(window[storage].getItem(key) || "null");
+    } catch {
+        return null;
+    }
+}
+
+function writeJson(storage, key, value) {
+    try {
+        window[storage].setItem(key, JSON.stringify(value));
+    } catch {
+        // Solo es una preferencia.
+    }
+}
+
+function rememberedFilters() {
+    const saved = readJson("sessionStorage", FILTERS_KEY);
+    const filters = defaultFilters();
+    for (const key of Object.keys(filters)) {
+        if (saved && typeof saved === "object" && saved[key] !== undefined && saved[key] !== null) {
+            filters[key] = saved[key];
+        }
+    }
+    return filters;
+}
+
+function rememberedColumns() {
+    const saved = readJson("localStorage", COLUMNS_KEY);
+    const known = Array.isArray(saved)
+        ? TABLE_COLUMNS.map((column) => column.id).filter((id) => saved.includes(id))
+        : [];
+    return known.length ? known : [...DEFAULT_COLUMNS];
+}
 
 const CSV_COLUMNS = [
     { key: "item_id", label: "MLA", group: "Publicación" },
@@ -168,11 +323,7 @@ function writeStorage(key, value) {
 }
 
 function readView() {
-    try {
-        return window.localStorage.getItem(VIEW_KEY) === "table" ? "table" : "grid";
-    } catch {
-        return "grid";
-    }
+    return readStorage(VIEW_KEY) === "table" ? "table" : "grid";
 }
 
 function parseServerDate(value) {
@@ -187,30 +338,195 @@ function parseServerDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export class LqaMercadolibreCatalog extends Component {
+class CatalogBase extends Component {
+    formatCurrency(value, currency = "ARS") {
+        const numericValue = Number(value);
+        if (!Number.isFinite(numericValue)) {
+            return "—";
+        }
+        const code = currency || "ARS";
+        return cachedFormat("money", code, () =>
+            new Intl.NumberFormat("es-AR", { style: "currency", currency: code, maximumFractionDigits: 0 })
+        ).format(numericValue);
+    }
+
+    formatCompactCurrency(value, currency = "ARS") {
+        const numericValue = Number(value);
+        if (!Number.isFinite(numericValue)) {
+            return "—";
+        }
+        const code = currency || "ARS";
+        return cachedFormat("compact", code, () =>
+            new Intl.NumberFormat("es-AR", {
+                style: "currency",
+                currency: code,
+                notation: "compact",
+                maximumFractionDigits: 1,
+            })
+        ).format(numericValue);
+    }
+
+    formatNumber(value) {
+        const numericValue = Number(value);
+        return Number.isFinite(numericValue) ? integerFormat.format(numericValue) : "0";
+    }
+
+    formatPercent(value) {
+        const numericValue = Number(value);
+        return Number.isFinite(numericValue) ? `${percentFormat.format(numericValue)}%` : "0%";
+    }
+
+    formatDate(value) {
+        if (!value) {
+            return "—";
+        }
+        // Una fecha sin hora es ese dia, no la medianoche de Londres.
+        const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+        return Number.isNaN(date.getTime()) ? value : dayFormat.format(date);
+    }
+
+    statusLabel(status) {
+        return VALUE_LABELS.status[status] || status || "Sin estado";
+    }
+
+    statusTone(status) {
+        return { active: "is-active", paused: "is-paused", closed: "is-closed" }[status] || "is-other";
+    }
+
+    listingLabel(value) {
+        return VALUE_LABELS.listingTypeId[value] || value || "—";
+    }
+
+    isOut(product) {
+        return !Number(product?.available_quantity);
+    }
+
+    productKey(product) {
+        return product?.item_id || product?.itemId || product?.sku || product?.permalink || "";
+    }
+}
+
+// La lista va aparte para que escribir en el buscador o mover el reloj no
+// vuelva a dibujar cien productos: solo cambia si cambian sus props.
+export class LqaCatalogResults extends CatalogBase {
+    static template = "lqa_admin_panel.MercadolibreCatalogResults";
+    static props = {
+        products: Array,
+        selectedIds: Object,
+        view: String,
+        columns: Array,
+        sortBy: String,
+        sortOrder: String,
+        stale: Boolean,
+        activeKey: String,
+        toggle: Function,
+        open: Function,
+        sort: Function,
+    };
+
+    get visibleColumns() {
+        return TABLE_COLUMNS.filter((column) => this.props.columns.includes(column.id));
+    }
+
+    isSelected(product) {
+        return Boolean(this.props.selectedIds[this.productKey(product)]);
+    }
+
+    isActive(product) {
+        return Boolean(this.props.activeKey) && this.props.activeKey === this.productKey(product);
+    }
+
+    sortState(column) {
+        return this.props.sortBy === column.sort ? this.props.sortOrder : "";
+    }
+
+    noop() {}
+
+    cell(column, product) {
+        switch (column.id) {
+            case "listing":
+                return this.listingLabel(product.listing_type_id);
+            case "price":
+                return this.formatCurrency(product.price, product.currency_id);
+            case "stock":
+                return this.formatNumber(product.available_quantity);
+            case "revenue":
+                return this.formatCompactCurrency(product.revenue || 0, product.currency_id);
+            case "orders":
+                return this.formatNumber(product.orders_count);
+            case "units":
+                return this.formatNumber(product.units_sold);
+            case "visits":
+                return this.formatNumber(product.total_visits);
+            case "conversion":
+                return this.formatPercent(product.order_conversion_rate);
+            case "ticket":
+                return Number(product.avg_ticket)
+                    ? this.formatCompactCurrency(product.avg_ticket, product.currency_id)
+                    : "—";
+            case "lastOrder":
+                return this.formatDate(product.last_order_date);
+            case "created":
+                return this.formatDate(product.date_created);
+        }
+        return "";
+    }
+
+    cellClass(column, product) {
+        const classes = [column.num ? "is-num" : ""];
+        if (column.id === "stock" && this.isOut(product)) {
+            classes.push("is-out");
+        }
+        if (column.id === "revenue") {
+            classes.push("is-strong");
+        }
+        if (["orders", "units", "revenue", "conversion"].includes(column.id) && !Number(product.orders_count)) {
+            classes.push("is-zero");
+        }
+        return classes.join(" ");
+    }
+}
+
+export class LqaMercadolibreCatalog extends CatalogBase {
     static template = "lqa_admin_panel.MercadolibreCatalog";
+    static components = { LqaCatalogResults };
 
     setup() {
         this.notification = useService("notification");
         this.orm = useService("orm");
         this.action = useService("action");
+        this.root = useRef("root");
+        this.searchInput = useRef("search");
+        const remembered = rememberedFilters();
         this.state = useState({
-            // Consulta del catalogo
+            // Consulta del catalogo. loading: todavia no hay nada de lo que se
+            // pidio. refreshing: se ve lo ultimo que se supo y viene lo nuevo.
             loading: true,
+            refreshing: false,
+            totalPending: false,
+            dataAt: 0,
+            took: 0,
             pageLoading: "",
             catalogError: "",
             catalogQueryId: null,
             queryStartedAt: 0,
             now: Date.now(),
-            products: [],
+            products: markRaw([]),
             pagination: {},
-            sort: {},
-            filters: defaultFilters(),
+            filters: { ...remembered },
             // Lo que efectivamente se consulto: exportar y guardar usan esto,
             // no lo que este escrito en el formulario sin aplicar.
-            appliedFilters: defaultFilters(),
+            appliedFilters: { ...remembered },
             showAdvanced: false,
             view: readView(),
+            columns: rememberedColumns(),
+            showColumns: false,
+            // Vistas guardadas
+            savedViews: [],
+            showSaveView: false,
+            saveViewToLeft: false,
+            newViewName: "",
+            savingView: false,
             // Seleccion y carpetas
             selectedIds: {},
             folders: [],
@@ -235,9 +551,11 @@ export class LqaMercadolibreCatalog extends Component {
             startingExport: false,
             cancellingExport: false,
             exportJob: null,
-            // Detalle desplegable: fila abierta en la tabla o panel en tarjetas.
-            detailKey: "",
+            // Panel de detalle
             detailProduct: null,
+            detailExtra: null,
+            detailExtraLoading: false,
+            visitsHover: null,
             showExportHistory: false,
             exportHistory: [],
             exportHistoryLoading: false,
@@ -246,36 +564,198 @@ export class LqaMercadolibreCatalog extends Component {
             CSV_COLUMNS.map((column) => [column.key, DEFAULT_EXPORT_COLUMNS.includes(column.key)])
         );
 
-        // Reloj para el cronometro de la consulta y el tiempo restante de la
-        // exportacion: solo late mientras hay algo en curso.
+        // Reloj para el cronometro de la consulta, "hace X minutos" y el tiempo
+        // restante de la exportacion.
         this.clock = setInterval(() => {
-            if (this.state.loading || this.exportIsActive || this.isSelectionJobRunning) {
+            const busy = this.state.loading || this.exportIsActive || this.isSelectionJobRunning;
+            if (busy || Date.now() - this.state.now > 30000) {
                 this.state.now = Date.now();
             }
         }, 1000);
+        this.queryToken = 0;
+        this.extraCache = new Map();
+        this.onKeydown = this.onKeydown.bind(this);
 
         // Sin await: la vista se dibuja al instante y los datos llegan despues.
         onWillStart(() => {
             this.lqaInitialLoad = (async () => {
-                await Promise.all([
-                    (async () => {
-                        await this.loadFolders();
-                        await this.loadActiveSelectionJob();
-                    })(),
-                    this.loadActiveExport(),
-                    this.loadProducts(),
-                ]);
+                await Promise.all([this.loadStart(), this.loadProducts()]);
             })();
         });
 
+        onMounted(() => window.addEventListener("keydown", this.onKeydown));
+
+        onPatched(() => {
+            // Pagina o filtro nuevo: se lee desde arriba.
+            if (this.scrollTopPending) {
+                this.scrollTopPending = false;
+                if (this.root.el && this.root.el.scrollTop > 220) {
+                    this.root.el.scrollTop = 0;
+                }
+            }
+        });
+
         onWillUnmount(() => {
+            this.queryToken++;
             clearInterval(this.clock);
-            for (const timer of [this.selectionJobTimer, this.catalogQueryTimer, this.exportTimer]) {
+            window.removeEventListener("keydown", this.onKeydown);
+            for (const timer of [
+                this.selectionJobTimer,
+                this.catalogQueryTimer,
+                this.exportTimer,
+                this.extraTimer,
+            ]) {
                 if (timer) {
                     clearTimeout(timer);
                 }
             }
         });
+    }
+
+    // Carpetas, procesos en curso y vistas guardadas, en un solo pedido.
+    async loadStart() {
+        try {
+            const start = await this.orm.call("lqa.mercadolibre.catalog.service", "get_catalog_start", []);
+            this.state.savedViews = start.views || [];
+            this.setFolders(start.folders || []);
+            this.setExportJob(start.exportJob);
+            this.setSelectionJob(start.selectionJob);
+        } catch (error) {
+            this.notification.add(error?.data?.message || "No se pudieron cargar las carpetas.", {
+                type: "danger",
+            });
+        } finally {
+            this.state.foldersLoading = false;
+        }
+    }
+
+    // ------------------------------------------------------------ teclado
+
+    onKeydown(event) {
+        const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName);
+        if (event.key === "Escape") {
+            if (this.state.showColumns || this.state.showSaveView) {
+                this.state.showColumns = false;
+                this.state.showSaveView = false;
+            } else if (this.state.detailProduct) {
+                this.closeDetailPanel();
+            }
+            return;
+        }
+        if (typing || event.metaKey || event.ctrlKey || event.altKey) {
+            return;
+        }
+        if (this.state.detailProduct) {
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                event.preventDefault();
+                this.stepDetail(event.key === "ArrowRight" ? 1 : -1);
+            }
+            return;
+        }
+        if (event.key === "/" && this.searchInput.el) {
+            event.preventDefault();
+            this.searchInput.el.focus();
+            this.searchInput.el.select();
+        }
+    }
+
+    // ------------------------------------------------------------ vistas
+
+    get quickViews() {
+        return QUICK_VIEWS;
+    }
+
+    viewFilters(view) {
+        const filters = typeof view.filters === "function" ? view.filters() : view.filters;
+        return { ...defaultFilters(), ...filters, limit: this.state.appliedFilters.limit, offset: 0 };
+    }
+
+    isCurrentView(view) {
+        const wanted = this.viewFilters(view);
+        return Object.keys(wanted).every(
+            (key) => key === "offset" || String(wanted[key]) === String(this.state.appliedFilters[key] ?? "")
+        );
+    }
+
+    async openView(view) {
+        this.state.filters = this.viewFilters(view);
+        await this.loadProducts();
+    }
+
+    // Solo vale la pena guardar algo distinto de las vistas que ya estan.
+    get canSaveView() {
+        return ![...QUICK_VIEWS, ...this.state.savedViews].some((view) => this.isCurrentView(view));
+    }
+
+    toggleSaveView(event) {
+        this.state.newViewName = "";
+        // Si el boton quedo cerca del borde, la ventanita se abre hacia adentro.
+        const box = event.currentTarget.getBoundingClientRect();
+        this.state.saveViewToLeft = box.left + 300 > window.innerWidth;
+        this.state.showSaveView = !this.state.showSaveView;
+    }
+
+    async saveView() {
+        const name = this.state.newViewName.trim();
+        if (!name || this.state.savingView) {
+            return;
+        }
+        this.state.savingView = true;
+        try {
+            this.state.savedViews = await this.orm.call("lqa.mercadolibre.catalog.service", "save_view", [
+                name,
+                { ...this.state.appliedFilters },
+            ]);
+            this.state.showSaveView = false;
+            this.notification.add(`Vista "${name}" guardada.`, { type: "success" });
+        } catch (error) {
+            this.notification.add(error?.data?.message || "No se pudo guardar la vista.", { type: "danger" });
+        } finally {
+            this.state.savingView = false;
+        }
+    }
+
+    async deleteView(view) {
+        try {
+            this.state.savedViews = await this.orm.call("lqa.mercadolibre.catalog.service", "delete_view", [
+                view.id,
+            ]);
+            this.notification.add(`Vista "${view.name}" borrada.`, { type: "info" });
+        } catch (error) {
+            this.notification.add(error?.data?.message || "No se pudo borrar la vista.", { type: "danger" });
+        }
+    }
+
+    // ------------------------------------------------------------ columnas
+
+    get tableColumns() {
+        return TABLE_COLUMNS;
+    }
+
+    toggleColumns() {
+        this.state.showColumns = !this.state.showColumns;
+    }
+
+    hasColumn(id) {
+        return this.state.columns.includes(id);
+    }
+
+    toggleColumn(id) {
+        const next = TABLE_COLUMNS.map((column) => column.id).filter((column) =>
+            column === id ? !this.hasColumn(id) : this.hasColumn(column)
+        );
+        if (next.length) {
+            this.state.columns = next;
+            writeJson("localStorage", COLUMNS_KEY, next);
+        }
+    }
+
+    async sortByColumn(column) {
+        const { sortBy, sortOrder } = this.state.appliedFilters;
+        this.state.filters.sortBy = column.sort;
+        this.state.filters.sortOrder =
+            sortBy === column.sort ? (sortOrder === "desc" ? "asc" : "desc") : "desc";
+        await this.applyFilters();
     }
 
     // ------------------------------------------------------------ opciones
@@ -284,8 +764,14 @@ export class LqaMercadolibreCatalog extends Component {
         return STATUS_OPTIONS;
     }
 
+    // Desde los encabezados se puede ordenar por algo que no esta en la lista.
     get sortOptions() {
-        return SORT_OPTIONS;
+        if (SORT_OPTIONS.some((option) => option.id === this.sortKey)) {
+            return SORT_OPTIONS;
+        }
+        const column = TABLE_COLUMNS.find((item) => item.sort === this.state.filters.sortBy);
+        const arrow = this.state.filters.sortOrder === "asc" ? "menor a mayor" : "mayor a menor";
+        return [{ id: this.sortKey, label: `${column?.label || "Otro orden"} (${arrow})` }, ...SORT_OPTIONS];
     }
 
     get exportCsvColumns() {
@@ -431,32 +917,25 @@ export class LqaMercadolibreCatalog extends Component {
         return Number(this.state.pagination.offset || 0) + this.state.products.length;
     }
 
-    isOut(product) {
-        return !Number(product?.available_quantity);
-    }
-
-    noop() {}
-
     setView(view) {
         this.state.view = view;
-        try {
-            window.localStorage.setItem(VIEW_KEY, view);
-        } catch {
-            // Solo es una preferencia: sin storage arranca en tarjetas.
-        }
+        this.state.showColumns = false;
+        writeStorage(VIEW_KEY, view);
     }
 
     async applyFilters() {
-        this.clearSelection();
         this.state.filters.offset = 0;
         await this.loadProducts();
     }
 
     async clearFilters() {
-        this.clearSelection();
         const { sortBy, sortOrder, limit } = this.state.filters;
         this.state.filters = { ...defaultFilters(), sortBy, sortOrder, limit };
         await this.loadProducts();
+    }
+
+    async searchEveryStatus() {
+        await this.setStatus("");
     }
 
     // ------------------------------------------------------------ consulta
@@ -468,118 +947,203 @@ export class LqaMercadolibreCatalog extends Component {
         return Math.max(0, Math.floor((this.state.now - this.state.queryStartedAt) / 1000));
     }
 
-    async loadProducts() {
-        this.state.detailKey = "";
-        if (this.catalogQueryTimer) {
-            clearTimeout(this.catalogQueryTimer);
+    get dataAgeLabel() {
+        if (!this.state.dataAt) {
+            return "";
         }
+        const minutes = Math.floor(Math.max(this.state.now - this.state.dataAt, 0) / 60000);
+        if (minutes < 1) {
+            return "recién actualizado";
+        }
+        if (minutes < 60) {
+            return `actualizado hace ${minutes} min`;
+        }
+        return `actualizado hace ${Math.floor(minutes / 60)} h`;
+    }
+
+    async refresh() {
+        if (!this.state.loading && !this.state.refreshing) {
+            this.state.filters = { ...this.state.appliedFilters };
+            await this.loadProducts({ force: true });
+        }
+    }
+
+    async loadProducts({ force = false } = {}) {
+        clearTimeout(this.catalogQueryTimer);
+        const token = ++this.queryToken;
         const requested = { ...this.state.filters };
-        this.state.loading = true;
+        const key = pageKey(requested);
+        const known = pageCache.get(key);
+        this.pollStep = 0;
         this.state.catalogError = "";
         this.state.catalogQueryId = null;
+        this.state.refreshing = false;
+        this.state.totalPending = false;
         this.state.queryStartedAt = Date.now();
         this.state.now = Date.now();
-        this.pendingFilters = requested;
+        if (known) {
+            this.showResult(requested, known);
+            if (!force && !known.totalPending && Date.now() - this.state.dataAt < PAGE_FRESH_MS) {
+                return;
+            }
+            this.state.refreshing = true;
+        } else {
+            this.state.loading = true;
+        }
         try {
-            const query = await this.orm.call(
+            const query = await this.orm.silent.call(
                 "lqa.mercadolibre.catalog.service",
                 "start_products_query",
-                [requested]
+                [requested, force]
             );
+            if (token !== this.queryToken) {
+                return;
+            }
+            this.pendingFilters = requested;
             this.state.catalogQueryId = query.id;
             if (query.state === "done") {
-                await this.pollCatalogQuery();
-            } else {
-                this.scheduleCatalogQueryPolling();
+                this.showResult(requested, query);
+            } else if (query.stale && this.state.loading) {
+                this.showResult(requested, query.stale);
+                this.state.refreshing = true;
             }
+            this.scheduleCatalogQueryPolling();
         } catch (error) {
-            this.state.loading = false;
-            this.state.pageLoading = "";
-            this.state.catalogError =
-                error?.data?.message || "No se pudo iniciar la consulta del catálogo.";
+            if (token === this.queryToken) {
+                this.failQuery(error?.data?.message || "No se pudo iniciar la consulta del catálogo.");
+            }
         }
+    }
+
+    // Deja en pantalla una pagina que llego del servidor o de la memoria.
+    showResult(filters, query) {
+        const result = query.result || {};
+        const key = pageKey(filters);
+        const moved = key !== this.shownKey;
+        this.shownKey = key;
+        this.state.products = markRaw(result.products || []);
+        this.state.pagination = result.pagination || {};
+        this.state.took = Number(result.took || 0);
+        this.state.appliedFilters = { ...filters };
+        this.state.dataAt = parseServerDate(query.finishedAt)?.getTime() || Date.now();
+        this.state.now = Date.now();
+        this.state.loading = false;
+        this.state.refreshing = false;
+        this.state.totalPending = Boolean(query.totalPending);
+        this.state.pageLoading = "";
+        this.state.catalogError = "";
+        this.scrollTopPending = moved;
+        this.rememberPage(key, query);
+        writeJson("sessionStorage", FILTERS_KEY, filters);
+    }
+
+    rememberPage(key, query) {
+        pageCache.delete(key);
+        pageCache.set(key, {
+            result: query.result,
+            finishedAt: query.finishedAt,
+            totalPending: Boolean(query.totalPending),
+        });
+        if (pageCache.size > PAGE_CACHE_SIZE) {
+            pageCache.delete(pageCache.keys().next().value);
+        }
+    }
+
+    failQuery(message) {
+        const hadSomething = !this.state.loading;
+        this.state.loading = false;
+        this.state.refreshing = false;
+        this.state.totalPending = false;
+        this.state.pageLoading = "";
+        if (hadSomething) {
+            this.notification.add(`${message} Se mantienen los resultados anteriores.`, { type: "warning" });
+            return;
+        }
+        this.state.catalogError = message;
     }
 
     // Abandona la consulta en curso: el servidor la termina igual, pero la
     // pantalla deja de esperarla y conserva los resultados anteriores.
     cancelQuery() {
-        if (this.catalogQueryTimer) {
-            clearTimeout(this.catalogQueryTimer);
-        }
+        clearTimeout(this.catalogQueryTimer);
+        this.queryToken++;
         this.state.catalogQueryId = null;
         this.state.loading = false;
         this.state.pageLoading = "";
         this.state.filters = { ...this.state.appliedFilters };
     }
 
+    get isWaiting() {
+        return this.state.loading || this.state.refreshing || this.state.totalPending;
+    }
+
     scheduleCatalogQueryPolling() {
-        if (this.catalogQueryTimer) {
-            clearTimeout(this.catalogQueryTimer);
-        }
-        if (!this.state.loading || !this.state.catalogQueryId) {
+        clearTimeout(this.catalogQueryTimer);
+        if (!this.isWaiting || !this.state.catalogQueryId) {
             return;
         }
-        this.catalogQueryTimer = setTimeout(() => this.pollCatalogQuery(), 2500);
+        // Al principio pregunta seguido, porque muchas consultas tardan dos o
+        // tres segundos; despues se espacia.
+        const delay = POLL_STEPS[Math.min(this.pollStep++, POLL_STEPS.length - 1)];
+        this.catalogQueryTimer = setTimeout(() => this.pollCatalogQuery(), delay);
     }
 
     async pollCatalogQuery() {
         const queryId = this.state.catalogQueryId;
+        const token = this.queryToken;
         if (!queryId) {
             return;
         }
+        const onlyTotal = !this.state.loading && !this.state.refreshing;
         try {
             const query = await this.orm.silent.call(
                 "lqa.mercadolibre.catalog.service",
                 "get_products_query",
-                [queryId]
+                [queryId, onlyTotal]
             );
-            if (queryId !== this.state.catalogQueryId) {
+            if (token !== this.queryToken) {
                 return;
             }
-            if (query.state === "done") {
-                const response = query.result || {};
-                this.state.products = response.products || [];
-                this.state.pagination = response.pagination || {};
-                this.state.sort = response.sort || {};
-                this.state.appliedFilters = { ...(this.pendingFilters || this.state.filters) };
-                this.state.loading = false;
-                this.state.pageLoading = "";
-                this.state.catalogError = "";
-                if (this.advancedActiveCount) {
-                    this.state.showAdvanced = true;
+            if (query.state === "failed") {
+                this.failQuery(query.error || "Catalog Sync API no pudo completar la consulta.");
+            } else if (query.state === "done" && onlyTotal) {
+                this.state.totalPending = query.totalPending;
+                this.state.pagination = query.result.pagination || this.state.pagination;
+                const page = pageCache.get(this.shownKey);
+                if (page) {
+                    page.totalPending = query.totalPending;
+                    page.result = { ...page.result, pagination: { ...this.state.pagination } };
                 }
-            } else if (query.state === "failed") {
-                this.state.loading = false;
-                this.state.pageLoading = "";
-                this.state.catalogError =
-                    query.error || "Catalog Sync API no pudo completar la consulta.";
-                if (this.state.products.length) {
-                    this.notification.add(
-                        `${this.state.catalogError} Se mantienen los resultados anteriores.`,
-                        { type: "warning" }
-                    );
-                }
+            } else if (query.state === "done") {
+                this.pollStep = 2;
+                this.showResult(this.pendingFilters, query);
             }
         } catch (error) {
-            if (queryId === this.state.catalogQueryId) {
-                this.state.loading = false;
-                this.state.pageLoading = "";
-                this.state.catalogError =
-                    error?.data?.message || "No se pudo consultar el progreso.";
+            if (token === this.queryToken) {
+                this.failQuery(error?.data?.message || "No se pudo consultar el progreso.");
             }
-        } finally {
+        }
+        if (token === this.queryToken) {
             this.scheduleCatalogQueryPolling();
         }
     }
 
+    // ------------------------------------------------------------ paginas
+
+    get pageLimit() {
+        return Number(this.state.pagination.limit || this.state.appliedFilters.limit || 100);
+    }
+
+    get totalIsKnown() {
+        return Number.isFinite(this.state.pagination.total);
+    }
+
     get currentPage() {
-        const limit = Number(this.state.pagination.limit || this.state.appliedFilters.limit || 100);
-        return Math.floor(Number(this.state.pagination.offset || 0) / limit) + 1;
+        return Math.floor(Number(this.state.pagination.offset || 0) / this.pageLimit) + 1;
     }
 
     get totalPages() {
-        const limit = Number(this.state.pagination.limit || this.state.appliedFilters.limit || 100);
-        return Math.max(Math.ceil(Number(this.state.pagination.total || 0) / limit), 1);
+        return Math.max(Math.ceil(Number(this.state.pagination.total || 0) / this.pageLimit), 1);
     }
 
     get hasPreviousPage() {
@@ -587,49 +1151,85 @@ export class LqaMercadolibreCatalog extends Component {
     }
 
     get hasNextPage() {
-        return this.currentPage < this.totalPages;
+        return this.totalIsKnown
+            ? this.currentPage < this.totalPages
+            : this.state.products.length >= this.pageLimit;
+    }
+
+    async goToPage(page, direction = "jump") {
+        if (this.state.loading || page < 1 || page === this.currentPage) {
+            return;
+        }
+        this.state.filters = { ...this.state.appliedFilters, offset: (page - 1) * this.pageLimit };
+        this.state.pageLoading = direction;
+        await this.loadProducts();
     }
 
     async previousPage() {
-        if (!this.hasPreviousPage || this.state.loading) {
-            return;
+        if (this.hasPreviousPage) {
+            await this.goToPage(this.currentPage - 1, "prev");
         }
-        const limit = Number(this.state.pagination.limit || this.state.appliedFilters.limit);
-        this.state.filters = { ...this.state.appliedFilters };
-        this.state.filters.offset = Math.max(Number(this.state.pagination.offset || 0) - limit, 0);
-        this.state.pageLoading = "prev";
-        await this.loadProducts();
     }
 
     async nextPage() {
-        if (!this.hasNextPage || this.state.loading) {
+        if (this.hasNextPage) {
+            await this.goToPage(this.currentPage + 1, "next");
+        }
+    }
+
+    async onPageInput(event) {
+        const wanted = Math.round(Number(event.target.value));
+        const last = this.totalIsKnown ? this.totalPages : wanted;
+        const page = Math.min(Math.max(wanted || this.currentPage, 1), last);
+        event.target.value = page;
+        await this.goToPage(page);
+    }
+
+    // Bajando por la lista (o al acercarse a "Siguiente") se va pidiendo la
+    // pagina que sigue, asi al tocarla ya esta.
+    onScroll(event) {
+        const el = event.currentTarget;
+        if (el.scrollTop > (el.scrollHeight - el.clientHeight) * 0.55) {
+            this.prefetchNext();
+        }
+    }
+
+    async prefetchNext() {
+        if (this.isWaiting || !this.hasNextPage || this.state.took > PREFETCH_MAX_SECONDS) {
             return;
         }
-        const limit = Number(this.state.pagination.limit || this.state.appliedFilters.limit);
-        this.state.filters = { ...this.state.appliedFilters };
-        this.state.filters.offset = Number(this.state.pagination.offset || 0) + limit;
-        this.state.pageLoading = "next";
-        await this.loadProducts();
+        const filters = {
+            ...this.state.appliedFilters,
+            offset: Number(this.state.pagination.offset || 0) + this.pageLimit,
+        };
+        const key = pageKey(filters);
+        if (pageCache.has(key) || this.prefetchedKey === key) {
+            return;
+        }
+        this.prefetchedKey = key;
+        try {
+            const query = await this.orm.silent.call(
+                "lqa.mercadolibre.catalog.service",
+                "start_products_query",
+                [filters]
+            );
+            if (query.state === "done") {
+                this.rememberPage(key, query);
+            }
+        } catch {
+            // Era un adelanto: al tocar Siguiente se vuelve a pedir.
+        }
     }
 
     // ------------------------------------------------------------ exportar
 
-    async loadActiveExport() {
-        try {
-            const job = await this.orm.call(
-                "lqa.mercadolibre.catalog.service",
-                "get_active_catalog_export",
-                []
-            );
-            // Una exportacion terminada que el usuario ya cerro no vuelve a
-            // aparecer como tarjeta (queda en "Mis exportaciones").
-            const dismissed = readStorage(EXPORT_DISMISSED_KEY);
-            const active = ["queued", "running"].includes(job?.state);
-            this.state.exportJob = job && (active || String(job.id) !== dismissed) ? job : null;
-            this.scheduleExportPoll();
-        } catch {
-            this.state.exportJob = null;
-        }
+    setExportJob(job) {
+        // Una exportacion terminada que el usuario ya cerro no vuelve a
+        // aparecer como tarjeta (queda en "Mis exportaciones").
+        const dismissed = readStorage(EXPORT_DISMISSED_KEY);
+        const active = ["queued", "running"].includes(job?.state);
+        this.state.exportJob = job && (active || String(job.id) !== dismissed) ? job : null;
+        this.scheduleExportPoll();
     }
 
     get selectedExportColumns() {
@@ -1033,14 +1633,9 @@ export class LqaMercadolibreCatalog extends Component {
     async loadFolders() {
         this.state.foldersLoading = true;
         try {
-            this.state.folders = await this.orm.call(
-                "lqa.mercadolibre.catalog.service",
-                "get_selection_folders",
-                []
+            this.setFolders(
+                await this.orm.call("lqa.mercadolibre.catalog.service", "get_selection_folders", [])
             );
-            if (!this.state.selectedFolderId && this.state.folders.length) {
-                this.state.selectedFolderId = String(this.state.folders[0].id);
-            }
         } catch (error) {
             this.notification.add(error?.data?.message || "No se pudieron cargar las carpetas.", {
                 type: "danger",
@@ -1050,24 +1645,19 @@ export class LqaMercadolibreCatalog extends Component {
         }
     }
 
-    async loadActiveSelectionJob() {
-        try {
-            const job = await this.orm.call(
-                "lqa.mercadolibre.catalog.service",
-                "get_active_selection_job",
-                []
-            );
-            if (job) {
-                this.state.selectionJob = job;
-                this.state.selectedFolderId = String(job.folderId || "");
-                this.updateSelectionFolderProgress(job);
-                this.scheduleSelectionJobPolling();
-            }
-        } catch (error) {
-            this.notification.add(
-                error?.data?.message || "No se pudo recuperar el guardado en curso.",
-                { type: "warning" }
-            );
+    setFolders(folders) {
+        this.state.folders = folders;
+        if (!this.state.selectedFolderId && folders.length) {
+            this.state.selectedFolderId = String(folders[0].id);
+        }
+    }
+
+    setSelectionJob(job) {
+        if (job) {
+            this.state.selectionJob = job;
+            this.state.selectedFolderId = String(job.folderId || "");
+            this.updateSelectionFolderProgress(job);
+            this.scheduleSelectionJobPolling();
         }
     }
 
@@ -1211,7 +1801,6 @@ export class LqaMercadolibreCatalog extends Component {
             this.updateSelectionFolderProgress(job);
             if (job.state === "done") {
                 await this.loadFolders();
-                this.clearSelection();
                 this.notification.add(
                     `Filtro guardado: ${this.formatNumber(job.added)} nuevos y ${this.formatNumber(job.updated)} actualizados.`,
                     { type: "success" }
@@ -1314,12 +1903,25 @@ export class LqaMercadolibreCatalog extends Component {
         return Boolean(itemId && this.state.selectedIds[itemId]);
     }
 
-    toggleProduct(product) {
+    toggleProduct(product, event) {
         const itemId = this.productKey(product);
         if (!itemId) {
             return;
         }
         const selectedIds = { ...this.state.selectedIds };
+        // Con Shift se marca todo lo que hay entre el anterior y este.
+        const position = (key) => this.state.products.findIndex((item) => this.productKey(item) === key);
+        const from = event?.shiftKey && this.lastToggled ? position(this.lastToggled) : -1;
+        const to = position(itemId);
+        this.lastToggled = itemId;
+        if (from >= 0 && to >= 0 && from !== to) {
+            window.getSelection?.()?.removeAllRanges();
+            for (const item of this.state.products.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+                selectedIds[this.productKey(item)] = item;
+            }
+            this.state.selectedIds = selectedIds;
+            return;
+        }
         if (selectedIds[itemId]) {
             delete selectedIds[itemId];
         } else {
@@ -1349,27 +1951,152 @@ export class LqaMercadolibreCatalog extends Component {
         this.state.selectedIds = {};
     }
 
-    productKey(product) {
-        return product?.item_id || product?.itemId || product?.sku || product?.permalink || "";
+    // Primeros elegidos, para revisar antes de eliminar.
+    get selectedPreview() {
+        return this.selectedProductsList.slice(0, 6);
+    }
+
+    async copySelected(field, label) {
+        const values = [...new Set(this.selectedProductsList.map((product) => product[field]).filter(Boolean))];
+        if (!values.length) {
+            this.notification.add(`La selección no tiene ${label}.`, { type: "warning" });
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(values.join("\n"));
+            this.notification.add(`${this.formatNumber(values.length)} ${label} copiados.`, { type: "success" });
+        } catch {
+            this.notification.add("No se pudo copiar al portapapeles.", { type: "warning" });
+        }
+    }
+
+    openPricing(ids) {
+        this.action.doAction("lqa_admin_panel.action_lqa_mercadolibre_pricing", {
+            additionalContext: { lqa_pricing_mlas: ids.join("\n") },
+        });
     }
 
     // ------------------------------------------------------------ detalle
 
-    isDetailOpen(product) {
-        return this.state.detailKey === this.productKey(product);
+    get detailKey() {
+        return this.productKey(this.state.detailProduct);
     }
 
-    toggleDetail(product) {
-        const key = this.productKey(product);
-        this.state.detailKey = this.state.detailKey === key ? "" : key;
+    get detailIndex() {
+        return this.state.products.findIndex((product) => this.productKey(product) === this.detailKey);
     }
 
     openDetailPanel(product) {
         this.state.detailProduct = product;
+        this.state.visitsHover = null;
+        const known = this.extraCache.get(product.item_id);
+        this.state.detailExtra = known || null;
+        this.state.detailExtraLoading = !known;
+        clearTimeout(this.extraTimer);
+        if (!known) {
+            // Pasando rapido con las flechas no se pide lo de cada uno.
+            this.extraTimer = setTimeout(() => this.loadDetailExtra(product), 180);
+        }
     }
 
     closeDetailPanel() {
+        clearTimeout(this.extraTimer);
         this.state.detailProduct = null;
+    }
+
+    stepDetail(step) {
+        const product = this.state.products[this.detailIndex + step];
+        if (this.detailIndex >= 0 && product) {
+            this.openDetailPanel(product);
+        }
+    }
+
+    async loadDetailExtra(product) {
+        let extra = null;
+        try {
+            extra = await this.orm.silent.call("lqa.mercadolibre.catalog.service", "get_product_extra", [
+                product.item_id,
+                product.sku || "",
+                String(product.seller_id || ""),
+            ]);
+            this.extraCache.set(product.item_id, markRaw(extra));
+        } catch {
+            extra = { configured: false };
+        }
+        if (this.state.detailProduct && this.detailKey === this.productKey(product)) {
+            this.state.detailExtra = markRaw(extra);
+            this.state.detailExtraLoading = false;
+        }
+    }
+
+    // Como esta ahora la publicacion, y si difiere de lo que dice la lista.
+    get liveInfo() {
+        const live = this.state.detailExtra?.live;
+        const product = this.state.detailProduct;
+        if (!live || !product) {
+            return null;
+        }
+        const price = live.price !== null && Math.round(live.price) !== Math.round(Number(product.price));
+        const status = Boolean(live.status) && live.status !== product.status;
+        return { ...live, changed: price || status, priceChanged: price, statusChanged: status };
+    }
+
+    get visitsChart() {
+        const points = this.state.detailExtra?.visits || [];
+        if (points.length < 2) {
+            return null;
+        }
+        const width = 480;
+        const height = 96;
+        const times = points.map((point) => new Date(point.at).getTime());
+        const span = times[times.length - 1] - times[0] || 1;
+        const max = Math.max(...points.map((point) => point.visits), 1);
+        const dots = points.map((point, index) => ({
+            x: ((times[index] - times[0]) / span) * width,
+            y: height - 6 - (point.visits / max) * (height - 16),
+            visits: point.visits,
+            at: point.at,
+        }));
+        const line = dots.map((dot, index) => `${index ? "L" : "M"}${dot.x.toFixed(1)} ${dot.y.toFixed(1)}`).join("");
+        return {
+            width,
+            height,
+            dots,
+            line,
+            area: `${line}L${width} ${height}L0 ${height}Z`,
+            from: points[0].at,
+            to: points[points.length - 1].at,
+            last: points[points.length - 1].visits,
+        };
+    }
+
+    onVisitsMove(event) {
+        const chart = this.visitsChart;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (!chart || !box.width) {
+            return;
+        }
+        const x = ((event.clientX - box.left) / box.width) * chart.width;
+        let nearest = 0;
+        chart.dots.forEach((dot, index) => {
+            if (Math.abs(dot.x - x) < Math.abs(chart.dots[nearest].x - x)) {
+                nearest = index;
+            }
+        });
+        this.state.visitsHover = nearest;
+    }
+
+    onVisitsLeave() {
+        this.state.visitsHover = null;
+    }
+
+    get visitsPoint() {
+        const chart = this.visitsChart;
+        return chart && this.state.visitsHover !== null ? chart.dots[this.state.visitsHover] : null;
+    }
+
+    siblingUrl(sibling) {
+        return `https://articulo.mercadolibre.com.ar/MLA-${String(sibling.itemId).replace(/\D/g, "")}-_JM`;
     }
 
     async copyText(value, label) {
@@ -1502,7 +2229,8 @@ export class LqaMercadolibreCatalog extends Component {
             this.state.showDeleteConfirmation = false;
             if (result.deleted_count) {
                 this.clearSelection();
-                await this.loadProducts();
+                pageCache.clear();
+                await this.loadProducts({ force: true });
             }
         } catch (error) {
             this.notification.add(error?.data?.message || "No se pudo ejecutar la eliminación.", {
@@ -1511,76 +2239,6 @@ export class LqaMercadolibreCatalog extends Component {
         } finally {
             this.state.deleting = false;
         }
-    }
-
-    // ------------------------------------------------------------ formato
-
-    formatCurrency(value, currency = "ARS") {
-        const numericValue = Number(value);
-        if (!Number.isFinite(numericValue)) {
-            return "—";
-        }
-        return new Intl.NumberFormat("es-AR", {
-            style: "currency",
-            currency: currency || "ARS",
-            maximumFractionDigits: 0,
-        }).format(numericValue);
-    }
-
-    formatCompactCurrency(value, currency = "ARS") {
-        const numericValue = Number(value);
-        if (!Number.isFinite(numericValue)) {
-            return "—";
-        }
-        return new Intl.NumberFormat("es-AR", {
-            style: "currency",
-            currency: currency || "ARS",
-            notation: "compact",
-            maximumFractionDigits: 1,
-        }).format(numericValue);
-    }
-
-    formatNumber(value) {
-        const numericValue = Number(value);
-        if (!Number.isFinite(numericValue)) {
-            return "0";
-        }
-        return new Intl.NumberFormat("es-AR").format(numericValue);
-    }
-
-    formatPercent(value) {
-        const numericValue = Number(value);
-        if (!Number.isFinite(numericValue)) {
-            return "0%";
-        }
-        return `${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(numericValue)}%`;
-    }
-
-    formatDate(value) {
-        if (!value) {
-            return "—";
-        }
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) {
-            return value;
-        }
-        return new Intl.DateTimeFormat("es-AR", {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-        }).format(date);
-    }
-
-    statusLabel(status) {
-        return (
-            { active: "Activa", paused: "Pausada", closed: "Cerrada", under_review: "En revisión" }[
-                status
-            ] || status || "Sin estado"
-        );
-    }
-
-    statusTone(status) {
-        return { active: "is-active", paused: "is-paused", closed: "is-closed" }[status] || "is-other";
     }
 }
 

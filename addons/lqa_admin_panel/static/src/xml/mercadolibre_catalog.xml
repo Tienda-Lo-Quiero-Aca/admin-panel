@@ -1,57 +1,118 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="lqa_admin_panel.MercadolibreCatalog">
-        <div t-att-class="'o_lqa_mcat' + (selectedCount ? ' has-selection' : '')">
+        <div t-att-class="'o_lqa_mcat' + (selectedCount ? ' has-selection' : '')" t-ref="root" t-on-scroll="onScroll">
+            <i t-if="state.loading or state.refreshing" class="o_lqa_mcat__progress"/>
             <div class="o_lqa_mcat__inner">
 
                 <!-- Encabezado -->
                 <header class="o_lqa_mcat__header">
                     <div class="o_lqa_mcat__title">
-                        <img src="/lqa_admin_panel/static/src/img/mercadolibre-logo.png?v=2" alt="Mercado Libre"/>
+                        <span class="o_lqa_mcat__logo"><img src="/lqa_admin_panel/static/src/img/brands/mercadolibre-mark.png" alt="Mercado Libre"/></span>
                         <div>
-                            <p>MercadoLibre · Catálogo</p>
                             <h1>Productos</h1>
+                            <p class="o_lqa_mcat__sub">
+                                <t t-if="state.loading and !state.products.length"><i class="o_lqa_mcat__shimmer is-line"/></t>
+                                <t t-elif="!totalIsKnown">
+                                    <t t-if="state.totalPending">Contando publicaciones…</t>
+                                    <t t-else="">Publicaciones de Mercado Libre</t>
+                                </t>
+                                <span t-else="">
+                                    <b t-esc="formatNumber(state.pagination.total)"/>
+                                    <t t-if="state.pagination.total === 1"> publicación</t>
+                                    <t t-else=""> publicaciones</t>
+                                    <t t-if="state.totalPending"> (recontando)</t>
+                                </span>
+                                <button
+                                    t-if="state.products.length"
+                                    type="button"
+                                    class="o_lqa_mcat__fresh"
+                                    t-att-disabled="state.loading or state.refreshing"
+                                    t-on-click="refresh"
+                                    title="Volver a consultar ahora"
+                                >
+                                    <i t-att-class="'fa fa-refresh' + (state.refreshing ? ' is-spinning' : '')"/>
+                                    <t t-if="state.refreshing">Actualizando…</t>
+                                    <t t-else="" t-esc="dataAgeLabel"/>
+                                </button>
+                            </p>
                         </div>
                     </div>
-                    <div class="o_lqa_mcat__kpis">
-                        <div>
-                            <span>Resultados</span>
-                            <strong>
-                                <t t-if="state.loading and !state.products.length"><i class="o_lqa_mcat__shimmer"/></t>
-                                <t t-else="" t-esc="formatNumber(state.pagination.total)"/>
-                            </strong>
-                        </div>
-                        <div>
-                            <span>Página</span>
-                            <strong><t t-esc="currentPage"/> / <t t-esc="formatNumber(totalPages)"/></strong>
-                        </div>
+                    <div class="o_lqa_mcat__actions">
+                        <button
+                            type="button"
+                            class="o_lqa_mcat__btn is-ghost"
+                            t-att-disabled="state.loading or !state.pagination.total or isSelectionJobRunning or filterExceedsFolderLimit"
+                            t-on-click="openSaveFiltered"
+                            t-att-title="filterExceedsFolderLimit ? 'El filtro supera ' + formatNumber(maxFolderProducts) + ' productos: acotalo para guardarlo entero.' : 'Guardar todos los productos del filtro en una carpeta'"
+                        >
+                            <i class="fa fa-folder-o"/>
+                            <span>Guardar filtro en carpeta</span>
+                        </button>
+                        <button type="button" class="o_lqa_mcat__btn is-ghost" t-on-click="openExportHistory">
+                            <i class="fa fa-history"/>
+                            <span>Mis exportaciones</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="o_lqa_mcat__btn is-primary"
+                            t-on-click="openExportModal"
+                            t-att-disabled="state.loading or exportIsActive or !state.pagination.total"
+                        >
+                            <i class="fa fa-file-excel-o"/>
+                            <span>Exportar a Excel</span>
+                        </button>
                     </div>
                 </header>
 
-                <div class="o_lqa_mcat__actions">
-                    <button
-                        type="button"
-                        class="o_lqa_mcat__btn is-ghost"
-                        t-att-disabled="state.loading or !state.pagination.total or isSelectionJobRunning"
-                        t-on-click="openSaveFiltered"
-                        t-att-title="filterExceedsFolderLimit ? 'El filtro supera ' + formatNumber(maxFolderProducts) + ' productos: acotalo para guardarlo entero.' : 'Guardar todos los productos del filtro en una carpeta'"
-                    >
-                        <i class="fa fa-folder-o"/>
-                        <span>Guardar filtro en carpeta</span>
-                    </button>
-                    <button type="button" class="o_lqa_mcat__btn is-ghost" t-on-click="openExportHistory">
-                        <i class="fa fa-history"/>
-                        <span>Mis exportaciones</span>
-                    </button>
-                    <button
-                        type="button"
-                        class="o_lqa_mcat__btn is-excel"
-                        t-on-click="openExportModal"
-                        t-att-disabled="state.loading or exportIsActive or !state.pagination.total"
-                    >
-                        <i class="fa fa-file-excel-o"/>
-                        <span>Exportar a Excel</span>
-                    </button>
+                <!-- Vistas -->
+                <div class="o_lqa_mcat__views" role="group" aria-label="Vistas">
+                    <t t-foreach="quickViews" t-as="view" t-key="view.id">
+                        <button
+                            type="button"
+                            t-att-class="'o_lqa_mcat__view' + (isCurrentView(view) ? ' is-on' : '')"
+                            t-att-title="view.hint"
+                            t-on-click="() => this.openView(view)"
+                        >
+                            <i t-att-class="'fa ' + view.icon"/>
+                            <span t-esc="view.label"/>
+                        </button>
+                    </t>
+                    <t t-foreach="state.savedViews" t-as="view" t-key="'s' + view.id">
+                        <span t-att-class="'o_lqa_mcat__view is-mine' + (isCurrentView(view) ? ' is-on' : '')">
+                            <button type="button" t-on-click="() => this.openView(view)">
+                                <i class="fa fa-bookmark"/>
+                                <span t-esc="view.name"/>
+                            </button>
+                            <button
+                                type="button"
+                                class="o_lqa_mcat__viewdel"
+                                t-on-click="() => this.deleteView(view)"
+                                t-att-aria-label="'Borrar la vista ' + view.name"
+                                title="Borrar esta vista"
+                            >
+                                <i class="fa fa-times"/>
+                            </button>
+                        </span>
+                    </t>
+                    <div t-if="canSaveView or state.showSaveView" class="o_lqa_mcat__popwrap">
+                        <button type="button" class="o_lqa_mcat__view is-add" t-on-click="toggleSaveView">
+                            <i class="fa fa-plus"/>
+                            <span>Guardar esta vista</span>
+                        </button>
+                        <t t-if="state.showSaveView">
+                            <div class="o_lqa_mcat__popback" t-on-click="toggleSaveView"/>
+                            <form t-att-class="'o_lqa_mcat__pop' + (state.saveViewToLeft ? ' is-left' : '')" t-on-submit.prevent="saveView">
+                                <strong>Guardar esta vista</strong>
+                                <p>Los filtros y el orden de ahora quedan a un clic. Solo la ves vos.</p>
+                                <input type="text" maxlength="40" placeholder="Ej.: Samsung sin stock" t-model="state.newViewName"/>
+                                <button type="submit" class="o_lqa_mcat__btn is-primary" t-att-disabled="state.savingView or !state.newViewName.trim()">
+                                    <i t-if="state.savingView" class="o_lqa_mcat__spinner"/>
+                                    <span>Guardar</span>
+                                </button>
+                            </form>
+                        </t>
+                    </div>
                 </div>
 
                 <!-- Filtros -->
@@ -61,9 +122,12 @@
                             <i class="fa fa-search"/>
                             <input
                                 type="search"
-                                placeholder="Buscar por título, SKU, MLA, marca o categoría"
+                                placeholder="Título, SKU, MLA, marca o el link de la publicación"
+                                aria-label="Buscar publicaciones"
+                                t-ref="search"
                                 t-model="state.filters.search"
                             />
+                            <kbd title="Apretá / para buscar">/</kbd>
                         </label>
                         <div class="o_lqa_mcat__segment" role="group" aria-label="Estado">
                             <t t-foreach="statusOptions" t-as="option" t-key="option.id">
@@ -402,41 +466,65 @@
                         />
                         <span>Seleccionar página</span>
                     </label>
-                    <span class="o_lqa_mcat__range" t-if="state.products.length">
-                        <t t-esc="formatNumber(rangeStart)"/>–<t t-esc="formatNumber(rangeEnd)"/>
-                        de <t t-esc="formatNumber(state.pagination.total)"/>
-                    </span>
                     <div class="o_lqa_mcat__toolbar-right">
-                        <select class="o_lqa_mcat__select" t-att-value="sortKey" t-att-disabled="state.loading" t-on-change="onSortChange">
+                        <select class="o_lqa_mcat__select" aria-label="Orden" t-att-disabled="state.loading" t-on-change="onSortChange">
                             <t t-foreach="sortOptions" t-as="option" t-key="option.id">
                                 <option t-att-value="option.id" t-att-selected="option.id === sortKey" t-esc="option.label"/>
                             </t>
                         </select>
-                        <select class="o_lqa_mcat__select" t-att-disabled="state.loading" t-on-change="onLimitChange">
+                        <select class="o_lqa_mcat__select" aria-label="Productos por página" t-att-disabled="state.loading" t-on-change="onLimitChange">
                             <option value="24" t-att-selected="state.appliedFilters.limit == '24'">24 por página</option>
                             <option value="50" t-att-selected="state.appliedFilters.limit == '50'">50 por página</option>
                             <option value="100" t-att-selected="state.appliedFilters.limit == '100'">100 por página</option>
                         </select>
-                        <div class="o_lqa_mcat__viewtoggle" role="group" aria-label="Vista">
-                            <button type="button" t-att-class="state.view === 'grid' ? 'is-on' : ''" t-on-click="() => this.setView('grid')" title="Tarjetas">
+                        <div t-if="state.view === 'table'" class="o_lqa_mcat__popwrap">
+                            <button type="button" class="o_lqa_mcat__select is-button" t-on-click="toggleColumns" t-att-aria-expanded="state.showColumns ? 'true' : 'false'">
+                                <i class="fa fa-columns"/> Columnas
+                            </button>
+                            <t t-if="state.showColumns">
+                                <div class="o_lqa_mcat__popback" t-on-click="toggleColumns"/>
+                                <div class="o_lqa_mcat__pop is-right">
+                                    <strong>Columnas de la tabla</strong>
+                                    <t t-foreach="tableColumns" t-as="column" t-key="column.id">
+                                        <label class="o_lqa_mcat__check">
+                                            <input type="checkbox" t-att-checked="hasColumn(column.id)" t-on-change="() => this.toggleColumn(column.id)"/>
+                                            <span t-esc="column.label"/>
+                                        </label>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="o_lqa_mcat__viewtoggle" role="group" aria-label="Forma de ver la lista">
+                            <button type="button" t-att-class="state.view === 'grid' ? 'is-on' : ''" t-on-click="() => this.setView('grid')" title="Tarjetas" aria-label="Tarjetas">
                                 <i class="fa fa-th-large"/>
                             </button>
-                            <button type="button" t-att-class="state.view === 'table' ? 'is-on' : ''" t-on-click="() => this.setView('table')" title="Tabla">
+                            <button type="button" t-att-class="state.view === 'table' ? 'is-on' : ''" t-on-click="() => this.setView('table')" title="Tabla" aria-label="Tabla">
                                 <i class="fa fa-list"/>
+                            </button>
+                        </div>
+                        <div t-if="state.products.length" class="o_lqa_mcat__mini">
+                            <span>
+                                <t t-esc="formatNumber(rangeStart)"/>–<t t-esc="formatNumber(rangeEnd)"/>
+                            </span>
+                            <button type="button" t-att-disabled="!hasPreviousPage or state.loading" t-on-click="previousPage" title="Página anterior" aria-label="Página anterior">
+                                <i class="fa fa-chevron-left"/>
+                            </button>
+                            <button type="button" t-att-disabled="!hasNextPage or state.loading" t-on-click="nextPage" t-on-mouseenter="prefetchNext" title="Página siguiente" aria-label="Página siguiente">
+                                <i class="fa fa-chevron-right"/>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 <!-- Estado de la consulta -->
-                <div t-if="state.loading" class="o_lqa_mcat__querying">
+                <div t-if="state.loading and queryElapsed >= 2" class="o_lqa_mcat__querying">
                     <i class="o_lqa_mcat__spinner"/>
                     <span>
-                        <t t-if="state.pageLoading">Cargando la página…</t>
-                        <t t-else="">Consultando Catalog Sync…</t>
-                        <b t-if="queryElapsed >= 2"><t t-esc="queryElapsed"/> s</b>
+                        <t t-if="state.pageLoading">Cargando la página</t>
+                        <t t-else="">Buscando en el catálogo</t>
+                        <b class="ms-1"><t t-esc="queryElapsed"/> s</b>
                     </span>
-                    <small t-if="queryElapsed >= 20">Los filtros amplios o las páginas profundas tardan más.</small>
+                    <small t-if="queryElapsed >= 15">Los filtros amplios y las páginas muy lejanas tardan más.</small>
                     <button
                         t-if="state.products.length and queryElapsed >= 5"
                         type="button"
@@ -453,13 +541,13 @@
                         <strong>No se pudo consultar el catálogo</strong>
                         <span t-esc="state.catalogError"/>
                     </div>
-                    <button type="button" class="o_lqa_mcat__btn is-ghost" t-on-click="loadProducts">
+                    <button type="button" class="o_lqa_mcat__btn is-ghost" t-on-click="() => this.loadProducts()">
                         <i class="fa fa-refresh"/>
                         <span>Reintentar</span>
                     </button>
                 </div>
 
-                <div t-if="state.loading and !state.products.length" class="o_lqa_mcat__grid">
+                <div t-if="state.loading and !state.products.length and state.view === 'grid'" class="o_lqa_mcat__grid">
                     <t t-foreach="[1, 2, 3, 4, 5, 6, 7, 8]" t-as="n" t-key="n">
                         <article class="o_lqa_mcat__card is-skeleton">
                             <div class="o_lqa_mcat__thumb"/>
@@ -473,176 +561,52 @@
                     </t>
                 </div>
 
+                <div t-elif="state.loading and !state.products.length" class="o_lqa_mcat__tablewrap is-skeleton">
+                    <t t-foreach="[1, 2, 3, 4, 5, 6, 7, 8, 9]" t-as="n" t-key="n">
+                        <div class="o_lqa_mcat__skelrow">
+                            <i class="o_lqa_mcat__shimmer is-square"/>
+                            <i class="o_lqa_mcat__shimmer"/>
+                            <i class="o_lqa_mcat__shimmer is-cell"/>
+                            <i class="o_lqa_mcat__shimmer is-cell"/>
+                            <i class="o_lqa_mcat__shimmer is-cell"/>
+                        </div>
+                    </t>
+                </div>
+
                 <div
                     t-elif="!state.products.length and !state.catalogError"
                     class="o_lqa_mcat__empty"
                 >
                     <i class="fa fa-search"/>
-                    <strong>No hay productos con estos filtros</strong>
+                    <strong>No hay publicaciones con estos filtros</strong>
                     <span>Probá quitar algún filtro o buscar otra cosa.</span>
-                    <button t-if="activeChips.length" type="button" class="o_lqa_mcat__btn is-ghost" t-on-click="clearFilters">
-                        Limpiar filtros
-                    </button>
+                    <div class="o_lqa_mcat__emptyactions">
+                        <button t-if="state.appliedFilters.search and state.appliedFilters.status" type="button" class="o_lqa_mcat__btn is-primary" t-on-click="searchEveryStatus">
+                            Buscar en todos los estados
+                        </button>
+                        <button t-if="activeChips.length" type="button" class="o_lqa_mcat__btn is-ghost" t-on-click="clearFilters">
+                            Limpiar filtros
+                        </button>
+                    </div>
                 </div>
 
-                <div
-                    t-elif="state.view === 'grid'"
-                    t-att-class="'o_lqa_mcat__grid' + (state.loading ? ' is-stale' : '')"
-                >
-                    <t t-foreach="state.products" t-as="product" t-key="productKey(product) + '_' + product_index">
-                        <article
-                            t-att-class="'o_lqa_mcat__card' + (isSelected(productKey(product)) ? ' is-selected' : '')"
-                            t-on-click="() => this.toggleProduct(product)"
-                        >
-                            <div class="o_lqa_mcat__thumb">
-                                <img t-if="product.thumbnail" t-att-src="product.thumbnail" t-att-alt="product.title" loading="lazy"/>
-                                <i t-else="" class="fa fa-picture-o"/>
-                                <span t-att-class="'o_lqa_mcat__status ' + statusTone(product.status)" t-esc="statusLabel(product.status)"/>
-                                <span class="o_lqa_mcat__tick"><i class="fa fa-check"/></span>
-                            </div>
-                            <div class="o_lqa_mcat__cardbody">
-                                <div class="o_lqa_mcat__cardmeta">
-                                    <span t-esc="product.brand || 'Sin marca'"/>
-                                    <code t-esc="product.item_id"/>
-                                </div>
-                                <h2 t-att-title="product.title" t-esc="product.title"/>
-                                <div class="o_lqa_mcat__price">
-                                    <strong t-esc="formatCurrency(product.price, product.currency_id)"/>
-                                    <span t-att-class="isOut(product) ? 'is-out' : ''">
-                                        Stock <b t-esc="formatNumber(product.available_quantity)"/>
-                                    </span>
-                                </div>
-                                <dl class="o_lqa_mcat__stats">
-                                    <div class="is-wide">
-                                        <dt>Facturación</dt>
-                                        <dd t-esc="formatCompactCurrency(product.revenue, product.currency_id)"/>
-                                    </div>
-                                    <div>
-                                        <dt>Órdenes</dt>
-                                        <dd t-esc="formatNumber(product.orders_count)"/>
-                                    </div>
-                                    <div>
-                                        <dt>Unidades</dt>
-                                        <dd t-esc="formatNumber(product.units_sold)"/>
-                                    </div>
-                                    <div>
-                                        <dt>Visitas</dt>
-                                        <dd t-esc="formatNumber(product.total_visits)"/>
-                                    </div>
-                                    <div>
-                                        <dt>Conversión</dt>
-                                        <dd t-esc="formatPercent(product.order_conversion_rate)"/>
-                                    </div>
-                                </dl>
-                                <footer class="o_lqa_mcat__cardfoot">
-                                    <span><t t-esc="product.sku || 'Sin SKU'"/> · <t t-esc="formatDate(product.date_created)"/></span>
-                                    <button
-                                        type="button"
-                                        class="o_lqa_mcat__detailbtn"
-                                        t-on-click.stop="() => this.openDetailPanel(product)"
-                                    >
-                                        Detalles <i class="fa fa-angle-right"/>
-                                    </button>
-                                    <a
-                                        t-if="product.permalink"
-                                        t-att-href="product.permalink"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        t-on-click.stop="noop"
-                                        title="Abrir en MercadoLibre"
-                                    >
-                                        <i class="fa fa-external-link"/>
-                                    </a>
-                                </footer>
-                            </div>
-                        </article>
-                    </t>
-                </div>
-
-                <div t-else="" t-att-class="'o_lqa_mcat__tablewrap' + (state.loading ? ' is-stale' : '')">
-                    <table class="o_lqa_mcat__table">
-                        <thead>
-                            <tr>
-                                <th class="is-check"/>
-                                <th class="is-expand"/>
-                                <th>Publicación</th>
-                                <th>Estado</th>
-                                <th class="is-num">Precio</th>
-                                <th class="is-num">Stock</th>
-                                <th class="is-num">Facturación</th>
-                                <th class="is-num">Órdenes</th>
-                                <th class="is-num">Unid.</th>
-                                <th class="is-num">Visitas</th>
-                                <th class="is-num">Conv.</th>
-                                <th>Creada</th>
-                                <th/>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <t t-foreach="state.products" t-as="product" t-key="productKey(product) + '_' + product_index">
-                                <tr
-                                    t-att-class="(isSelected(productKey(product)) ? 'is-selected' : '') + (isDetailOpen(product) ? ' is-open' : '')"
-                                    t-on-click="() => this.toggleProduct(product)"
-                                >
-                                    <td class="is-check">
-                                        <input type="checkbox" t-att-checked="isSelected(productKey(product))" t-on-click.stop="() => this.toggleProduct(product)"/>
-                                    </td>
-                                    <td class="is-expand">
-                                        <button
-                                            type="button"
-                                            t-att-class="'o_lqa_mcat__expand' + (isDetailOpen(product) ? ' is-open' : '')"
-                                            t-on-click.stop="() => this.toggleDetail(product)"
-                                            t-att-title="isDetailOpen(product) ? 'Ocultar detalles' : 'Ver detalles'"
-                                        >
-                                            <i class="fa fa-chevron-right"/>
-                                        </button>
-                                    </td>
-                                    <td class="is-product">
-                                        <div>
-                                            <img t-if="product.thumbnail" t-att-src="product.thumbnail" alt="" loading="lazy"/>
-                                            <span t-else="" class="is-noimg"><i class="fa fa-picture-o"/></span>
-                                            <div>
-                                                <strong t-att-title="product.title" t-esc="product.title"/>
-                                                <small>
-                                                    <code t-esc="product.item_id"/> · <t t-esc="product.sku || 'Sin SKU'"/> · <t t-esc="product.brand || 'Sin marca'"/>
-                                                </small>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td><span t-att-class="'o_lqa_mcat__status ' + statusTone(product.status)" t-esc="statusLabel(product.status)"/></td>
-                                    <td class="is-num" t-esc="formatCurrency(product.price, product.currency_id)"/>
-                                    <td t-att-class="'is-num' + (isOut(product) ? ' is-out' : '')" t-esc="formatNumber(product.available_quantity)"/>
-                                    <td class="is-num is-strong" t-esc="formatCompactCurrency(product.revenue, product.currency_id)"/>
-                                    <td class="is-num" t-esc="formatNumber(product.orders_count)"/>
-                                    <td class="is-num" t-esc="formatNumber(product.units_sold)"/>
-                                    <td class="is-num" t-esc="formatNumber(product.total_visits)"/>
-                                    <td class="is-num" t-esc="formatPercent(product.order_conversion_rate)"/>
-                                    <td t-esc="formatDate(product.date_created)"/>
-                                    <td>
-                                        <a
-                                            t-if="product.permalink"
-                                            t-att-href="product.permalink"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            t-on-click.stop="noop"
-                                            title="Abrir en MercadoLibre"
-                                        >
-                                            <i class="fa fa-external-link"/>
-                                        </a>
-                                    </td>
-                                </tr>
-                                <tr t-if="isDetailOpen(product)" class="o_lqa_mcat__detailrow">
-                                    <td colspan="13">
-                                        <t t-call="lqa_admin_panel.MercadolibreCatalogDetail"/>
-                                    </td>
-                                </tr>
-                            </t>
-                        </tbody>
-                    </table>
-                </div>
+                <LqaCatalogResults
+                    t-if="state.products.length"
+                    products="state.products"
+                    selectedIds="state.selectedIds"
+                    view="state.view"
+                    columns="state.columns"
+                    sortBy="state.appliedFilters.sortBy"
+                    sortOrder="state.appliedFilters.sortOrder"
+                    stale="state.loading"
+                    activeKey="detailKey"
+                    toggle.bind="toggleProduct"
+                    open.bind="openDetailPanel"
+                    sort.bind="sortByColumn"
+                />
 
                 <!-- Paginacion -->
-                <nav t-if="state.products.length" class="o_lqa_mcat__pager">
+                <nav t-if="state.products.length and (hasNextPage or hasPreviousPage)" class="o_lqa_mcat__pager" aria-label="Páginas">
                     <button
                         type="button"
                         class="o_lqa_mcat__btn is-ghost"
@@ -653,12 +617,17 @@
                         <i t-else="" class="fa fa-chevron-left"/>
                         <span>Anterior</span>
                     </button>
-                    <span>Página <b t-esc="currentPage"/> de <t t-esc="formatNumber(totalPages)"/></span>
+                    <span class="o_lqa_mcat__jump">
+                        Página
+                        <input type="number" min="1" t-att-value="currentPage" t-att-disabled="state.loading" t-on-change="onPageInput" aria-label="Ir a la página"/>
+                        <t t-if="totalIsKnown">de <t t-esc="formatNumber(totalPages)"/></t>
+                    </span>
                     <button
                         type="button"
                         class="o_lqa_mcat__btn is-ghost"
                         t-att-disabled="!hasNextPage or state.loading"
                         t-on-click="nextPage"
+                        t-on-mouseenter="prefetchNext"
                     >
                         <span>Siguiente</span>
                         <i t-if="state.pageLoading === 'next'" class="o_lqa_mcat__spinner"/>
@@ -684,13 +653,13 @@
                     </div>
 
                     <div class="o_lqa_mcat__dockfolder">
-                        <span class="o_lqa_mcat__docklabel"><i class="fa fa-folder-o"/> Carpeta</span>
                         <select
+                            aria-label="Carpeta"
                             t-att-disabled="state.foldersLoading or !state.folders.length"
                             t-on-change="(ev) => this.selectFolder(ev.target.value)"
                         >
                             <option t-if="state.foldersLoading" value="">Cargando carpetas…</option>
-                            <option t-elif="!state.folders.length" value="">Todavía no hay carpetas</option>
+                            <option t-elif="!state.folders.length" value="">Sin carpetas</option>
                             <t t-foreach="state.folders" t-as="folder" t-key="folder.id">
                                 <option t-att-value="folder.id" t-att-selected="isFolderSelected(folder)">
                                     <t t-esc="folder.name"/> (<t t-esc="formatNumber(folder.productCount)"/>)
@@ -698,7 +667,7 @@
                             </t>
                         </select>
                         <form class="o_lqa_mcat__newfolder" t-on-submit.prevent="createFolder">
-                            <input type="text" placeholder="o crear una nueva…" t-model="state.newFolderName" t-att-disabled="state.creatingFolder"/>
+                            <input type="text" placeholder="Carpeta nueva…" t-model="state.newFolderName" t-att-disabled="state.creatingFolder"/>
                             <button
                                 type="submit"
                                 t-att-disabled="state.creatingFolder or !state.newFolderName.trim()"
@@ -721,7 +690,7 @@
                             <i t-else="" class="fa fa-bookmark"/>
                             <span>
                                 <t t-if="state.savingSelection">Guardando…</t>
-                                <t t-else="">Guardar en carpeta</t>
+                                <t t-else="">Guardar</t>
                             </span>
                         </button>
                         <button
@@ -732,6 +701,19 @@
                             title="Ver la carpeta en Selecciones"
                         >
                             <i class="fa fa-external-link"/>
+                        </button>
+                        <span class="o_lqa_mcat__docksep"/>
+                        <button type="button" class="o_lqa_mcat__dockbtn is-soft" t-on-click="() => this.copySelected('item_id', 'MLA')" title="Copiar los MLA elegidos, uno por línea">
+                            <i class="fa fa-copy"/>
+                            <span>MLA</span>
+                        </button>
+                        <button type="button" class="o_lqa_mcat__dockbtn is-soft" t-on-click="() => this.copySelected('sku', 'SKU')" title="Copiar los SKU elegidos, uno por línea">
+                            <i class="fa fa-copy"/>
+                            <span>SKU</span>
+                        </button>
+                        <button type="button" class="o_lqa_mcat__dockbtn is-soft" t-on-click="() => this.openPricing(selectedMlaIds)" title="Calcular el precio de los elegidos en Pricing">
+                            <i class="fa fa-calculator"/>
+                            <span>Pricing</span>
                         </button>
                         <span class="o_lqa_mcat__docksep"/>
                         <button
@@ -1050,25 +1032,32 @@
                 </section>
             </div>
 
-            <!-- Panel: detalle de un producto (vista de tarjetas) -->
+            <!-- Panel: detalle de un producto -->
             <div t-if="state.detailProduct" class="o_lqa_mcat__drawerwrap">
+                <t t-set="product" t-value="state.detailProduct"/>
                 <div class="o_lqa_mcat__backdrop" t-on-click="closeDetailPanel"/>
                 <aside class="o_lqa_mcat__drawer is-detail" role="dialog" aria-modal="true" aria-labelledby="mcat-detail-title">
-                    <t t-set="product" t-value="state.detailProduct"/>
-                    <header>
+                    <div class="o_lqa_mcat__drawernav">
+                        <button type="button" class="o_lqa_mcat__iconbtn" t-att-disabled="detailIndex &lt;= 0" t-on-click="() => this.stepDetail(-1)" title="Anterior (flecha izquierda)" aria-label="Producto anterior">
+                            <i class="fa fa-chevron-left"/>
+                        </button>
+                        <button type="button" class="o_lqa_mcat__iconbtn" t-att-disabled="detailIndex &lt; 0 or detailIndex >= state.products.length - 1" t-on-click="() => this.stepDetail(1)" title="Siguiente (flecha derecha)" aria-label="Producto siguiente">
+                            <i class="fa fa-chevron-right"/>
+                        </button>
+                        <span t-if="detailIndex >= 0"><t t-esc="detailIndex + 1"/> de <t t-esc="state.products.length"/></span>
+                        <button type="button" class="o_lqa_mcat__iconbtn is-close" t-on-click="closeDetailPanel" aria-label="Cerrar" title="Cerrar (Esc)">
+                            <i class="fa fa-times"/>
+                        </button>
+                    </div>
+                    <div class="o_lqa_mcat__drawerbody">
                         <div class="o_lqa_mcat__detailhead">
                             <img t-if="product.thumbnail" t-att-src="product.thumbnail" alt=""/>
                             <div>
                                 <span t-att-class="'o_lqa_mcat__status ' + statusTone(product.status)" t-esc="statusLabel(product.status)"/>
                                 <h2 id="mcat-detail-title" t-esc="product.title"/>
-                                <p><t t-esc="product.brand || 'Sin marca'"/> · <t t-esc="formatCurrency(product.price, product.currency_id)"/></p>
+                                <p><t t-esc="product.brand || 'Sin marca'"/> · <t t-esc="listingLabel(product.listing_type_id)"/></p>
                             </div>
                         </div>
-                        <button type="button" class="o_lqa_mcat__iconbtn" t-on-click="closeDetailPanel" aria-label="Cerrar">
-                            <i class="fa fa-times"/>
-                        </button>
-                    </header>
-                    <div class="o_lqa_mcat__drawerbody">
                         <t t-call="lqa_admin_panel.MercadolibreCatalogDetail"/>
                     </div>
                 </aside>
@@ -1085,6 +1074,14 @@
                             <p>Se cierran en MercadoLibre a través del Eliminador. No se puede deshacer.</p>
                         </div>
                     </header>
+                    <ul class="o_lqa_mcat__review">
+                        <li t-foreach="selectedPreview" t-as="item" t-key="productKey(item)">
+                            <code t-esc="item.item_id"/> <span t-esc="item.title"/>
+                        </li>
+                        <li t-if="selectedCount > selectedPreview.length" class="is-more">
+                            y <t t-esc="formatNumber(selectedCount - selectedPreview.length)"/> más
+                        </li>
+                    </ul>
                     <label class="o_lqa_mcat__field">
                         <span>Motivo <small>(queda en el historial)</small></span>
                         <textarea rows="2" placeholder="Ej.: sin stock del proveedor" t-model="state.deleteReason" t-att-disabled="state.deleting"/>
@@ -1115,62 +1112,296 @@
         </div>
     </t>
 
-    <!-- Detalle de una publicacion: se usa en la fila desplegada y en el panel. -->
+    <!-- Detalle de una publicacion. -->
     <t t-name="lqa_admin_panel.MercadolibreCatalogDetail">
         <div class="o_lqa_mcat__detail">
             <div class="o_lqa_mcat__detailactions">
                 <a
                     t-if="product.permalink"
-                    class="o_lqa_mcat__btn is-ghost is-sm"
+                    class="o_lqa_mcat__btn is-primary is-sm"
                     t-att-href="product.permalink"
                     target="_blank"
                     rel="noopener noreferrer"
                 >
                     <i class="fa fa-external-link"/>
-                    <span>Abrir en MercadoLibre</span>
+                    <span>Ver en Mercado Libre</span>
                 </a>
                 <button type="button" class="o_lqa_mcat__btn is-ghost is-sm" t-on-click="() => this.copyText(product.item_id, 'MLA')">
                     <i class="fa fa-copy"/>
-                    <span>Copiar MLA</span>
+                    <span>MLA</span>
+                </button>
+                <button type="button" class="o_lqa_mcat__btn is-ghost is-sm" t-on-click="() => this.openPricing([product.item_id])">
+                    <i class="fa fa-calculator"/>
+                    <span>Pricing</span>
                 </button>
                 <button
                     type="button"
-                    t-att-class="'o_lqa_mcat__btn is-sm ' + (isSelected(productKey(product)) ? 'is-primary' : 'is-ghost')"
+                    t-att-class="'o_lqa_mcat__btn is-ghost is-sm' + (isSelected(productKey(product)) ? ' is-pressed' : '')"
                     t-on-click="() => this.toggleProduct(product)"
                 >
                     <i t-att-class="isSelected(productKey(product)) ? 'fa fa-check-square' : 'fa fa-square-o'"/>
                     <span>
-                        <t t-if="isSelected(productKey(product))">Seleccionado</t>
-                        <t t-else="">Seleccionar</t>
+                        <t t-if="isSelected(productKey(product))">Elegido</t>
+                        <t t-else="">Elegir</t>
                     </span>
                 </button>
             </div>
-            <div class="o_lqa_mcat__detailgrid">
-                <t t-foreach="productDetails(product)" t-as="section" t-key="section.title">
-                    <section class="o_lqa_mcat__detailsec">
-                        <h4><i t-att-class="'fa ' + section.icon"/> <t t-esc="section.title"/></h4>
-                        <dl>
-                            <t t-foreach="section.rows" t-as="row" t-key="row.label">
-                                <div>
-                                    <dt t-esc="row.label"/>
-                                    <dd t-att-class="(row.mono ? 'is-mono' : '') + (row.strong ? ' is-strong' : '') + (row.danger ? ' is-danger' : '')">
-                                        <span t-esc="row.value"/>
-                                        <button
-                                            t-if="row.copy"
-                                            type="button"
-                                            class="o_lqa_mcat__copy"
-                                            t-on-click="() => this.copyText(row.copy, row.label)"
-                                            t-att-title="'Copiar ' + row.label"
-                                        >
-                                            <i class="fa fa-copy"/>
-                                        </button>
-                                    </dd>
-                                </div>
-                            </t>
-                        </dl>
-                    </section>
-                </t>
+
+            <div class="o_lqa_mcat__tiles">
+                <div>
+                    <span>Precio</span>
+                    <strong t-esc="formatCurrency(product.price, product.currency_id)"/>
+                </div>
+                <div t-att-class="isOut(product) ? 'is-out' : ''">
+                    <span>Stock</span>
+                    <strong t-esc="formatNumber(product.available_quantity)"/>
+                </div>
+                <div>
+                    <span>Facturación</span>
+                    <strong t-esc="formatCompactCurrency(product.revenue || 0, product.currency_id)"/>
+                </div>
+                <div>
+                    <span>Órdenes</span>
+                    <strong t-esc="formatNumber(product.orders_count)"/>
+                </div>
+                <div>
+                    <span>Visitas</span>
+                    <strong t-esc="formatNumber(product.total_visits)"/>
+                </div>
+                <div>
+                    <span>Conversión</span>
+                    <strong t-esc="formatPercent(product.order_conversion_rate)"/>
+                </div>
             </div>
+
+            <div t-if="state.detailExtraLoading" class="o_lqa_mcat__extraload">
+                <i class="o_lqa_mcat__shimmer"/>
+                <i class="o_lqa_mcat__shimmer is-lg"/>
+            </div>
+            <t t-elif="state.detailExtra and state.detailExtra.configured">
+                <div t-if="liveInfo and liveInfo.changed" class="o_lqa_mcat__live">
+                    <i class="fa fa-bolt"/>
+                    <div>
+                        <strong>Cambió después de armarse esta lista</strong>
+                        <span>
+                            Ahora:
+                            <t t-if="liveInfo.priceChanged"><b t-esc="formatCurrency(liveInfo.price, product.currency_id)"/></t>
+                            <t t-if="liveInfo.priceChanged and liveInfo.statusChanged"> y </t>
+                            <t t-if="liveInfo.statusChanged"><b t-esc="statusLabel(liveInfo.status)"/></t>
+                        </span>
+                    </div>
+                </div>
+
+                <section t-if="visitsChart" class="o_lqa_mcat__detailsec">
+                    <h4>Visitas en cada medición</h4>
+                    <p class="o_lqa_mcat__visitsread">
+                        <t t-if="visitsPoint">
+                            <b t-esc="formatNumber(visitsPoint.visits)"/> el <t t-esc="formatDate(visitsPoint.at)"/>
+                        </t>
+                        <t t-else="">
+                            <b t-esc="formatNumber(visitsChart.last)"/> en la última
+                        </t>
+                    </p>
+                    <div class="o_lqa_mcat__visits" t-on-pointermove="onVisitsMove" t-on-pointerleave="onVisitsLeave">
+                        <svg t-att-viewBox="'0 0 ' + visitsChart.width + ' ' + visitsChart.height" preserveAspectRatio="none" role="img" aria-label="Visitas medidas a lo largo del tiempo">
+                            <path class="is-area" t-att-d="visitsChart.area"/>
+                            <path class="is-line" t-att-d="visitsChart.line"/>
+                            <line t-if="visitsPoint" class="is-cursor" t-att-x1="visitsPoint.x" t-att-x2="visitsPoint.x" y1="0" t-att-y2="visitsChart.height"/>
+                        </svg>
+                        <i
+                            t-if="visitsPoint"
+                            t-att-style="'left:' + (visitsPoint.x / visitsChart.width * 100) + '%;top:' + (visitsPoint.y / visitsChart.height * 100) + '%'"
+                        />
+                    </div>
+                    <div class="o_lqa_mcat__visitsaxis">
+                        <span t-esc="formatDate(visitsChart.from)"/>
+                        <span t-esc="formatDate(visitsChart.to)"/>
+                    </div>
+                </section>
+
+                <section t-if="state.detailExtra.siblings.length" class="o_lqa_mcat__detailsec">
+                    <h4>Otras publicaciones de este SKU (<t t-esc="state.detailExtra.siblings.length"/>)</h4>
+                    <a
+                        t-foreach="state.detailExtra.siblings"
+                        t-as="sibling"
+                        t-key="sibling.itemId"
+                        class="o_lqa_mcat__sibling"
+                        t-att-href="siblingUrl(sibling)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <span t-att-class="'o_lqa_mcat__status ' + statusTone(sibling.status)" t-esc="statusLabel(sibling.status)"/>
+                        <span class="is-id">
+                            <b t-esc="sibling.itemId"/>
+                            <small><t t-esc="listingLabel(sibling.listingTypeId)"/> · stock <t t-esc="formatNumber(sibling.stock)"/></small>
+                        </span>
+                        <strong t-esc="formatCurrency(sibling.price, product.currency_id)"/>
+                    </a>
+                </section>
+            </t>
+
+            <t t-foreach="productDetails(product)" t-as="section" t-key="section.title">
+                <section class="o_lqa_mcat__detailsec">
+                    <h4 t-esc="section.title"/>
+                    <dl>
+                        <t t-foreach="section.rows" t-as="row" t-key="row.label">
+                            <div>
+                                <dt t-esc="row.label"/>
+                                <dd t-att-class="(row.mono ? 'is-mono' : '') + (row.strong ? ' is-strong' : '') + (row.danger ? ' is-danger' : '')">
+                                    <span t-esc="row.value"/>
+                                    <button
+                                        t-if="row.copy"
+                                        type="button"
+                                        class="o_lqa_mcat__copy"
+                                        t-on-click="() => this.copyText(row.copy, row.label)"
+                                        t-att-title="'Copiar ' + row.label"
+                                        t-att-aria-label="'Copiar ' + row.label"
+                                    >
+                                        <i class="fa fa-copy"/>
+                                    </button>
+                                </dd>
+                            </div>
+                        </t>
+                    </dl>
+                </section>
+            </t>
+        </div>
+    </t>
+
+    <!-- La lista: tarjetas o tabla. -->
+    <t t-name="lqa_admin_panel.MercadolibreCatalogResults">
+        <div t-if="props.view === 'grid'" t-att-class="'o_lqa_mcat__grid' + (props.stale ? ' is-stale' : '')">
+            <t t-foreach="props.products" t-as="product" t-key="productKey(product) + '_' + product_index">
+                <article
+                    t-att-class="'o_lqa_mcat__card' + (isSelected(product) ? ' is-selected' : '') + (isActive(product) ? ' is-active' : '')"
+                    t-on-click="(ev) => this.props.toggle(product, ev)"
+                >
+                    <div class="o_lqa_mcat__thumb">
+                        <img t-if="product.thumbnail" t-att-src="product.thumbnail" t-att-alt="product.title" loading="lazy" decoding="async"/>
+                        <i t-else="" class="fa fa-picture-o"/>
+                        <span t-att-class="'o_lqa_mcat__status ' + statusTone(product.status)" t-esc="statusLabel(product.status)"/>
+                        <span class="o_lqa_mcat__tick"><i class="fa fa-check"/></span>
+                    </div>
+                    <div class="o_lqa_mcat__cardbody">
+                        <div class="o_lqa_mcat__cardmeta">
+                            <span t-esc="product.brand || 'Sin marca'"/>
+                            <code t-esc="product.item_id"/>
+                        </div>
+                        <h2 t-att-title="product.title" t-esc="product.title"/>
+                        <div class="o_lqa_mcat__price">
+                            <strong t-esc="formatCurrency(product.price, product.currency_id)"/>
+                            <span t-att-class="isOut(product) ? 'is-out' : ''">
+                                <t t-if="isOut(product)">Sin stock</t>
+                                <t t-else="">Stock <b t-esc="formatNumber(product.available_quantity)"/></t>
+                            </span>
+                        </div>
+                        <dl class="o_lqa_mcat__stats">
+                            <div>
+                                <dt>Facturó</dt>
+                                <dd class="is-strong" t-esc="formatCompactCurrency(product.revenue || 0, product.currency_id)"/>
+                            </div>
+                            <div>
+                                <dt>Órdenes</dt>
+                                <dd t-esc="formatNumber(product.orders_count)"/>
+                            </div>
+                            <div>
+                                <dt>Visitas</dt>
+                                <dd t-esc="formatNumber(product.total_visits)"/>
+                            </div>
+                            <div>
+                                <dt>Conversión</dt>
+                                <dd t-esc="formatPercent(product.order_conversion_rate)"/>
+                            </div>
+                        </dl>
+                        <footer class="o_lqa_mcat__cardfoot">
+                            <span t-esc="product.sku || 'Sin SKU'"/>
+                            <button
+                                type="button"
+                                class="o_lqa_mcat__detailbtn"
+                                t-on-click.stop="() => this.props.open(product)"
+                            >
+                                Detalles
+                            </button>
+                            <a
+                                t-if="product.permalink"
+                                t-att-href="product.permalink"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                t-on-click.stop="noop"
+                                title="Ver en Mercado Libre"
+                                aria-label="Ver en Mercado Libre"
+                            >
+                                <i class="fa fa-external-link"/>
+                            </a>
+                        </footer>
+                    </div>
+                </article>
+            </t>
+        </div>
+
+        <div t-else="" t-att-class="'o_lqa_mcat__tablewrap' + (props.stale ? ' is-stale' : '') + (props.columns.length > 9 ? ' is-wide' : '')">
+            <table class="o_lqa_mcat__table">
+                <thead>
+                    <tr>
+                        <th class="is-check"/>
+                        <th class="is-product">Publicación</th>
+                        <th t-foreach="visibleColumns" t-as="column" t-key="column.id" t-att-class="column.num ? 'is-num' : ''" t-att-aria-sort="sortState(column) === 'asc' ? 'ascending' : (sortState(column) ? 'descending' : 'none')">
+                            <button
+                                type="button"
+                                t-att-class="sortState(column) ? 'is-sorted' : ''"
+                                t-on-click="() => this.props.sort(column)"
+                                t-att-title="'Ordenar por ' + column.label"
+                            >
+                                <span t-esc="column.label"/>
+                                <i t-att-class="'fa ' + (sortState(column) === 'asc' ? 'fa-arrow-up' : 'fa-arrow-down')"/>
+                            </button>
+                        </th>
+                        <th class="is-link"/>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        t-foreach="props.products"
+                        t-as="product"
+                        t-key="productKey(product) + '_' + product_index"
+                        t-att-class="(isSelected(product) ? 'is-selected' : '') + (isActive(product) ? ' is-open' : '')"
+                        t-on-click="(ev) => this.props.toggle(product, ev)"
+                    >
+                        <td class="is-check">
+                            <input type="checkbox" t-att-checked="isSelected(product)" t-on-click.stop="(ev) => this.props.toggle(product, ev)" t-att-aria-label="'Elegir ' + product.item_id"/>
+                        </td>
+                        <td class="is-product">
+                            <div>
+                                <img t-if="product.thumbnail" t-att-src="product.thumbnail" alt="" loading="lazy" decoding="async"/>
+                                <span t-else="" class="is-noimg"><i class="fa fa-picture-o"/></span>
+                                <div>
+                                    <button type="button" class="o_lqa_mcat__open" t-att-title="product.title" t-on-click.stop="() => this.props.open(product)" t-esc="product.title"/>
+                                    <small>
+                                        <t t-esc="product.item_id"/> · <t t-esc="product.sku || 'Sin SKU'"/> · <t t-esc="product.brand || 'Sin marca'"/>
+                                    </small>
+                                </div>
+                            </div>
+                        </td>
+                        <td t-foreach="visibleColumns" t-as="column" t-key="column.id" t-att-class="cellClass(column, product)">
+                            <span t-if="column.id === 'status'" t-att-class="'o_lqa_mcat__status ' + statusTone(product.status)" t-esc="statusLabel(product.status)"/>
+                            <t t-else="" t-esc="cell(column, product)"/>
+                        </td>
+                        <td class="is-link">
+                            <a
+                                t-if="product.permalink"
+                                t-att-href="product.permalink"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                t-on-click.stop="noop"
+                                title="Ver en Mercado Libre"
+                                aria-label="Ver en Mercado Libre"
+                            >
+                                <i class="fa fa-external-link"/>
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </t>
 </templates>

@@ -96,7 +96,8 @@ El panel no guarda el catálogo, las órdenes ni los comprobantes: los consulta 
 |---|---|
 | `lqa.mercadolibre.selection.folder` · `.item` | Carpetas de Selecciones de MercadoLibre y sus publicaciones. |
 | `lqa.mercadolibre.selection.job` | Guardados masivos e importaciones de MLAs, con su avance. |
-| `lqa.mercadolibre.catalog.query` | Consultas largas al catálogo, que el navegador sigue por número. |
+| `lqa.mercadolibre.catalog.query` | Consultas al catálogo, que el navegador sigue por número. Sirven de caché para todos los usuarios y se borran a los 2 días. |
+| `lqa.mercadolibre.catalog.view` | Vistas guardadas del catálogo, por usuario. |
 | `lqa.mercadolibre.catalog.export` | Exportaciones del catálogo a Excel; el ZIP vive en disco 7 días. |
 | `lqa.mercadolibre.deletion.batch` · `.line` | Historial del Eliminador: lote, motivo, usuario y resultado por MLA. |
 | `lqa.mercadolibre.pricing.job` · `.import` · `.item` | Procesos de Pricing y su resultado. |
@@ -125,6 +126,13 @@ Los favoritos de cada usuario se guardan como parámetro de sistema (`lqa_admin_
 Además, algunas tareas arrancan en un **hilo aparte** del servidor para no frenar la pantalla: la consulta larga al catálogo, el primer ciclo de un guardado masivo, los lotes de Pricing y las acciones de la Central de Promociones.
 
 **Cómo se evita procesar dos veces lo mismo.** Las selecciones masivas y las exportaciones del catálogo se toman con un `UPDATE … RETURNING` condicional y un token propio. Mientras trabajan, dejan una marca de vida; si no la renuevan durante 5 minutos, otro proceso puede retomarlas. Cada lote se confirma por separado, así que un corte no rehace lo ya guardado, y reintentar una selección retoma desde donde quedó. Pricing no tiene este mecanismo.
+
+**Cómo se acelera el catálogo.** La API cuenta y ordena los 2,5 millones de publicaciones en cada página, y eso puede tardar más de 15 segundos. El servicio lo evita así:
+
+- **Caché compartida:** 10 minutos por búsqueda. Si la misma ya está en curso, se espera esa. Pasado ese tiempo se muestra lo último que se supo mientras llega lo nuevo.
+- **Atajo de ventas:** al ordenar de mayor a menor por una métrica de ventas, se pide solo lo que tiene órdenes (`hasOrders=true`). Las publicaciones sin ventas irían al final, así que la página es la misma. Se usa solo si vino completa y su última fila es mayor que cero; si no, se pide la búsqueda normal.
+- **Total aparte:** con el atajo, el total se cuenta en otro pedido (`limit=1`) y se recuerda 30 minutos.
+- **Página siguiente por adelantado:** el navegador la pide al bajar por la lista, salvo que la búsqueda haya tardado más de 5 segundos.
 
 > Odoo corre con **2 workers** y **1 hilo de cron**. Una llamada colgada a un servicio externo ocupa un worker entero; por eso toda llamada corta en 5 segundos si no logra conectar.
 

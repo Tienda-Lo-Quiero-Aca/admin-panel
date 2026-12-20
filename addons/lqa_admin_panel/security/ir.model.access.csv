@@ -29,6 +29,7 @@ access_lqa_meli_selection_folder_admin,lqa.mercadolibre.selection.folder admin,m
 access_lqa_meli_selection_item_admin,lqa.mercadolibre.selection.item admin,model_lqa_mercadolibre_selection_item,lqa_admin_panel.group_lqa_admin,1,1,1,1
 access_lqa_meli_selection_job_admin,lqa.mercadolibre.selection.job admin,model_lqa_mercadolibre_selection_job,lqa_admin_panel.group_lqa_admin,1,1,1,1
 access_lqa_meli_catalog_query_admin,lqa.mercadolibre.catalog.query admin,model_lqa_mercadolibre_catalog_query,lqa_admin_panel.group_lqa_admin,1,1,1,1
+access_lqa_meli_catalog_view_admin,lqa.mercadolibre.catalog.view admin,model_lqa_mercadolibre_catalog_view,lqa_admin_panel.group_lqa_admin,1,1,1,1
 access_lqa_meli_pricing_job_admin,lqa.mercadolibre.pricing.job admin,model_lqa_mercadolibre_pricing_job,lqa_admin_panel.group_lqa_admin,1,1,1,1
 access_lqa_meli_pricing_item_admin,lqa.mercadolibre.pricing.item admin,model_lqa_mercadolibre_pricing_item,lqa_admin_panel.group_lqa_admin,1,1,1,1
 access_lqa_meli_pricing_import_admin,lqa.mercadolibre.pricing.import admin,model_lqa_mercadolibre_pricing_import,lqa_admin_panel.group_lqa_admin,1,1,1,1

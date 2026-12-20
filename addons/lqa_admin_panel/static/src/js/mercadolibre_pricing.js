@@ -90,7 +90,8 @@ export class LqaMercadolibrePricing extends Component {
         this.state = useState({
             tab: contextFolderId ? "folder" : "mla",
             // Por MLA
-            mlaText: "",
+            // El Catalogo abre esta vista con los MLA que se eligieron alla.
+            mlaText: String(this.props.action?.context?.lqa_pricing_mlas || ""),
             mlaName: "",
             mlaContribution: "",
             creatingMla: false,

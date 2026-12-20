@@ -132,7 +132,34 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
     FILTER_SELECTION_API_TIMEOUT = 90
     CATALOG_QUERY_TIMEOUT = 180
     CATALOG_QUERY_RETRIES = 2
-    CATALOG_QUERY_CACHE_MINUTES = 5
+    # Catalog Sync rehace su vista cada 30 minutos: repetir antes la misma
+    # consulta trae casi siempre lo mismo.
+    CATALOG_QUERY_CACHE_MINUTES = 10
+    # Hasta esta antiguedad un resultado se muestra mientras llega el nuevo.
+    CATALOG_QUERY_STALE_HOURS = 24
+    CATALOG_TOTAL_CACHE_MINUTES = 30
+    # Dos intentos de CATALOG_QUERY_TIMEOUT y margen. Pasado esto, el worker
+    # que la corria se reciclo y la consulta no va a terminar nunca.
+    CATALOG_QUERY_LOST_MINUTES = 7
+    # Ordenar 2,5 millones de publicaciones por facturacion tarda entre 15 y 90
+    # segundos, y solo unas 9.000 vendieron algo. En estos ordenes las que
+    # vendieron van primero, asi que pedir solo esas (3 a 6 s) trae la misma
+    # pagina mientras la ultima fila tenga un valor. Comparado en produccion
+    # contra la consulta completa: mismas publicaciones y mismo orden.
+    QUICK_SORTS = {
+        "revenue": "revenue",
+        "ordersCount": "orders_count",
+        "unitsSold": "units_sold",
+        "avgTicket": "avg_ticket",
+        "orderConversionRate": "order_conversion_rate",
+        "lastOrderDate": "last_order_date",
+    }
+    # Con cualquier otro filtro la consulta ya es corta y el atajo no ayuda.
+    QUICK_FILTERS = {"status", "listingTypeId", "condition", "currencyId"}
+    PAGE_KEYS = {"sortBy", "sortOrder", "limit", "offset"}
+    PRODUCT_EXTRA_TIMEOUT = 8
+    PRODUCT_VISITS_DAYS = 120
+    MAX_SAVED_VIEWS = 20
     MLA_FILE_MAX_BYTES = 20 * 1024 * 1024
     # Un lote solo commitea al terminar, asi que su duracion es lo maximo que
     # podemos perder si el worker se recicla. Con 20 el lote tardaba ~55s y el
@@ -210,56 +237,77 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
         }
 
     @api.model
-    def start_products_query(self, filters=None):
+    def start_products_query(self, filters=None, force=False):
+        """Pide una pagina del catalogo. Devuelve el resultado si hay uno
+        reciente; si no, el id de la consulta y, en "stale", lo ultimo que se
+        supo de esa misma pagina para mostrar mientras tanto.
+
+        El catalogo es el mismo para todos los que pueden verlo, asi que lo que
+        ya pidio una persona le sirve a las demas.
+        """
         self._check_access()
-        prepared_filters = dict(filters or {})
-        filters_json = json.dumps(
-            prepared_filters,
-            ensure_ascii=False,
-            sort_keys=True,
+        params = self._prepare_params(filters or {})
+        filters_json = json.dumps(params, ensure_ascii=False, sort_keys=True)
+        Query = self.env["lqa.mercadolibre.catalog.query"].sudo()
+        now = fields.Datetime.now()
+        last = Query.search(
+            [
+                ("state", "=", "done"),
+                ("filters_json", "=", filters_json),
+                (
+                    "finished_at",
+                    ">=",
+                    now - timedelta(hours=self.CATALOG_QUERY_STALE_HOURS),
+                ),
+            ],
+            order="finished_at desc, id desc",
+            limit=1,
         )
-        cached_query = (
-            self.env["lqa.mercadolibre.catalog.query"]
-            .sudo()
-            .search(
-                [
-                    ("requested_by_id", "=", self.env.user.id),
-                    ("state", "=", "done"),
-                    ("filters_json", "=", filters_json),
-                    (
-                        "finished_at",
-                        ">=",
-                        fields.Datetime.now()
-                        - timedelta(minutes=self.CATALOG_QUERY_CACHE_MINUTES),
-                    ),
-                ],
-                order="id desc",
-                limit=1,
+        if (
+            last
+            and not force
+            and last.finished_at
+            >= now - timedelta(minutes=self.CATALOG_QUERY_CACHE_MINUTES)
+        ):
+            return dict(self._query_to_dict(last), cached=True)
+
+        # La misma consulta ya en curso (otra persona, o la pagina siguiente
+        # que se pidio por adelantado): se espera esa en vez de pedirla dos veces.
+        query = Query.search(
+            [
+                ("state", "in", ("queued", "running")),
+                ("filters_json", "=", filters_json),
+                (
+                    "create_date",
+                    ">=",
+                    now - timedelta(minutes=self.CATALOG_QUERY_LOST_MINUTES),
+                ),
+            ],
+            order="id desc",
+            limit=1,
+        )
+        if not query:
+            query = Query.create(
+                {
+                    "requested_by_id": self.env.user.id,
+                    "filters_json": filters_json,
+                    "total_key": self._total_key(params),
+                }
             )
-        )
-        if cached_query:
-            return {
-                "id": cached_query.id,
-                "state": cached_query.state,
-                "cached": True,
-            }
-        query = self.env["lqa.mercadolibre.catalog.query"].sudo().create(
-            {
-                "requested_by_id": self.env.user.id,
-                "filters_json": filters_json,
-            }
-        )
-        thread = threading.Thread(
-            target=self._run_products_query,
-            args=(self.env.cr.dbname, query.id),
-            name=f"lqa-meli-catalog-query-{query.id}",
-            daemon=True,
-        )
-        self.env.cr.postcommit.add(thread.start)
-        return {"id": query.id, "state": query.state}
+            thread = threading.Thread(
+                target=self._run_products_query,
+                args=(self.env.cr.dbname, query.id, bool(force)),
+                name=f"lqa-meli-catalog-query-{query.id}",
+                daemon=True,
+            )
+            self.env.cr.postcommit.add(thread.start)
+        response = self._query_to_dict(query)
+        if last:
+            response["stale"] = self._query_to_dict(last)
+        return response
 
     @api.model
-    def get_products_query(self, query_id):
+    def get_products_query(self, query_id, only_total=False):
         self._check_access()
         query = (
             self.env["lqa.mercadolibre.catalog.query"]
@@ -269,26 +317,119 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
         )
         if not query:
             raise UserError(_("La consulta del catálogo no existe."))
-        if (
-            not self.env.user.has_group("lqa_admin_panel.group_lqa_admin")
-            and query.requested_by_id != self.env.user
-        ):
-            raise AccessError(_("No tenés acceso a esta consulta."))
-        result = {}
-        if query.state == "done" and query.result_json:
-            try:
-                result = json.loads(query.result_json)
-            except ValueError:
-                result = {}
-        return {
+        return self._query_to_dict(query, only_total=only_total)
+
+    def _query_to_dict(self, query, only_total=False):
+        now = fields.Datetime.now()
+        data = {
             "id": query.id,
             "state": query.state,
-            "result": result,
+            "result": {},
             "error": query.error_message or "",
+            "totalPending": False,
+            "finishedAt": fields.Datetime.to_string(query.finished_at)
+            if query.finished_at
+            else "",
         }
+        if query.state in ("queued", "running"):
+            if query.create_date < now - timedelta(
+                minutes=self.CATALOG_QUERY_LOST_MINUTES
+            ):
+                data["state"] = "failed"
+                data["error"] = _("La consulta se cortó antes de terminar. Volvé a intentar.")
+            return data
+        if query.state != "done":
+            return data
+        result = self._json_loads(query.result_json, {})
+        if query.total_pending:
+            # La cuenta pudo terminarla otra consulta del mismo filtro.
+            total = self._known_total(query.total_key, since=query.finished_at)
+            if total is not None:
+                self._set_total(result, total)
+            else:
+                data["totalPending"] = query.finished_at >= now - timedelta(
+                    minutes=self.CATALOG_QUERY_LOST_MINUTES
+                )
+        if only_total:
+            result = {"pagination": result.get("pagination") or {}}
+        data["result"] = result
+        return data
 
     @staticmethod
-    def _run_products_query(dbname, query_id):
+    def _set_total(result, total):
+        pagination = result.setdefault("pagination", {})
+        pagination["total"] = total
+
+    def _total_key(self, params):
+        return json.dumps(
+            {
+                key: value
+                for key, value in params.items()
+                if key not in self.PAGE_KEYS
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+
+    def _known_total(self, total_key, since):
+        """Cuantas publicaciones tiene un filtro, si se conto despues de since."""
+        query = (
+            self.env["lqa.mercadolibre.catalog.query"]
+            .sudo()
+            .search(
+                [
+                    ("total_key", "=", total_key),
+                    ("total_known", "=", True),
+                    ("total_at", ">=", since),
+                ],
+                order="total_at desc, id desc",
+                limit=1,
+            )
+        )
+        return query.total_count if query else None
+
+    def _quick_params(self, params):
+        """La consulta corta equivalente, o None si no la hay."""
+        column = self.QUICK_SORTS.get(params.get("sortBy"))
+        if not column or params.get("sortOrder") != "desc":
+            return None
+        if set(params) - self.PAGE_KEYS - self.QUICK_FILTERS:
+            return None
+        return dict(params, hasOrders="true")
+
+    def _quick_page_is_exact(self, params, products):
+        """Si la ultima fila todavia tiene un valor, ninguna publicacion sin
+        ventas podria haber entrado en la pagina."""
+        if len(products) < params["limit"]:
+            return False
+        value = products[-1].get(self.QUICK_SORTS[params["sortBy"]])
+        if params["sortBy"] == "lastOrderDate":
+            return bool(value)
+        return self._as_float(value, 0) > 0
+
+    def _fetch_catalog_page(self, params):
+        """Devuelve (respuesta, exacta). exacta en False: las publicaciones son
+        las correctas pero el total es el de la consulta corta."""
+        endpoint = self._catalog_endpoint()
+        quick = self._quick_params(params)
+        if quick:
+            response = self._request_catalog_query(endpoint, quick)
+            if self._quick_page_is_exact(params, response.get("products") or []):
+                return response, False
+        # Un ASIN casi siempre es el comienzo del SKU, y buscarlo asi evita
+        # recorrer titulos y marcas. Si no aparece, va la busqueda completa.
+        search = str(params.get("search") or "").upper()
+        if re.fullmatch(r"B0[A-Z0-9]{8}", search) and not params.get("skuPrefix"):
+            by_sku = {key: value for key, value in params.items() if key != "search"}
+            response = self._request_catalog_query(
+                endpoint, dict(by_sku, skuPrefix=search)
+            )
+            if (response.get("pagination") or {}).get("total"):
+                return response, True
+        return self._request_catalog_query(endpoint, params), True
+
+    @staticmethod
+    def _run_products_query(dbname, query_id, force=False):
         with Registry(dbname).cursor() as cr:
             env = api.Environment(cr, SUPERUSER_ID, {})
             query = env["lqa.mercadolibre.catalog.query"].browse(query_id).exists()
@@ -298,32 +439,63 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
                 {"state": "running", "started_at": fields.Datetime.now()}
             )
             cr.commit()
+            service = env["lqa.mercadolibre.catalog.service"]
+            needs_total = False
+            params = {}
             try:
-                filters = json.loads(query.filters_json or "{}")
-                service = env["lqa.mercadolibre.catalog.service"]
-                params = service._prepare_params(filters)
-                response = service._request_catalog_query(
-                    service._catalog_endpoint(),
-                    params,
-                )
-                products = response.get("products") or []
+                params = json.loads(query.filters_json or "{}")
+                total_key = query.total_key
+                started = time.monotonic()
+                response, exact = service._fetch_catalog_page(params)
                 result = {
                     "pagination": response.get("pagination") or {},
                     "sort": response.get("sort") or {},
                     "products": [
                         service._normalize_product(product)
-                        for product in products
+                        for product in response.get("products") or []
                     ],
+                    "took": round(time.monotonic() - started, 1),
                 }
-                query.write(
+                # Los totales que contaron otras consultas mientras tanto solo
+                # se ven en una transaccion nueva.
+                cr.commit()
+                now = fields.Datetime.now()
+                values = {
+                    "state": "done",
+                    "error_message": False,
+                    "finished_at": now,
+                }
+                total = service._as_int(result["pagination"].get("total"), 0)
+                if not exact:
+                    total = None
+                    if not force:
+                        total = service._known_total(
+                            total_key,
+                            now
+                            - timedelta(minutes=service.CATALOG_TOTAL_CACHE_MINUTES),
+                        )
+                    if total is None:
+                        needs_total = True
+                        # Mientras se cuenta, el ultimo total conocido.
+                        total = service._known_total(
+                            total_key,
+                            now - timedelta(hours=service.CATALOG_QUERY_STALE_HOURS),
+                        )
+                    service._set_total(result, total)
+                else:
+                    values.update(
+                        {"total_known": True, "total_count": total, "total_at": now}
+                    )
+                values.update(
                     {
-                        "state": "done",
+                        "total_pending": needs_total,
                         "result_json": json.dumps(result, ensure_ascii=False),
-                        "error_message": False,
-                        "finished_at": fields.Datetime.now(),
                     }
                 )
+                query.write(values)
             except Exception as error:
+                cr.rollback()
+                needs_total = False
                 query.write(
                     {
                         "state": "failed",
@@ -332,6 +504,225 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
                     }
                 )
             cr.commit()
+            if needs_total:
+                service._count_products(query, params)
+                cr.commit()
+
+    def _count_products(self, query, params):
+        """Cuenta el filtro completo despues de haber entregado la pagina."""
+        other = query.search(
+            [
+                ("id", "!=", query.id),
+                ("total_key", "=", query.total_key),
+                ("total_pending", "=", True),
+                ("id", "<", query.id),
+                (
+                    "finished_at",
+                    ">=",
+                    fields.Datetime.now() - timedelta(minutes=2),
+                ),
+            ],
+            limit=1,
+        )
+        if other:
+            return
+        count_params = {
+            key: value for key, value in params.items() if key not in self.PAGE_KEYS
+        }
+        count_params.update(
+            {"limit": 1, "offset": 0, "sortBy": "itemId", "sortOrder": "asc"}
+        )
+        try:
+            response = self._request_catalog_query(
+                self._catalog_endpoint(), count_params
+            )
+        except UserError:
+            # La pagina ya esta en pantalla: sin el total se navega igual.
+            query.write({"total_pending": False})
+            return
+        total = self._as_int((response.get("pagination") or {}).get("total"), 0)
+        result = self._json_loads(query.result_json, {})
+        self._set_total(result, total)
+        query.write(
+            {
+                "total_pending": False,
+                "total_known": True,
+                "total_count": total,
+                "total_at": fields.Datetime.now(),
+                "result_json": json.dumps(result, ensure_ascii=False),
+            }
+        )
+
+    # ------------------------------------------------------- pantalla
+
+    @api.model
+    def get_catalog_start(self):
+        """Todo lo que la pantalla necesita al abrir, en un solo pedido."""
+        self._check_access()
+        return {
+            "folders": self.get_selection_folders(),
+            "selectionJob": self.get_active_selection_job(),
+            "exportJob": self.get_active_catalog_export(),
+            "views": self.get_saved_views(),
+        }
+
+    @api.model
+    def get_saved_views(self):
+        self._check_access()
+        views = (
+            self.env["lqa.mercadolibre.catalog.view"]
+            .sudo()
+            .search([("user_id", "=", self.env.user.id)])
+        )
+        return [
+            {
+                "id": view.id,
+                "name": view.name,
+                "filters": self._json_loads(view.filters_json, {}),
+            }
+            for view in views
+        ]
+
+    @api.model
+    def save_view(self, name, filters):
+        """Guarda los filtros con un nombre. Repetir el nombre la reemplaza."""
+        self._check_access()
+        name = self._clean(name)[:40]
+        if not name:
+            raise UserError(_("Poné un nombre para la vista."))
+        filters = filters if isinstance(filters, dict) else {}
+        values = {
+            "name": name,
+            "filters_json": json.dumps(
+                {
+                    key: str(value)
+                    for key, value in filters.items()
+                    if key in self.ALLOWED_FILTERS
+                    and key not in ("limit", "offset")
+                    and value not in (None, "", False)
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            ),
+        }
+        View = self.env["lqa.mercadolibre.catalog.view"].sudo()
+        mine = View.search([("user_id", "=", self.env.user.id)])
+        same = mine.filtered(lambda view: view.name.lower() == name.lower())[:1]
+        if same:
+            same.write(values)
+        elif len(mine) >= self.MAX_SAVED_VIEWS:
+            raise UserError(
+                _("Podés guardar hasta %s vistas. Borrá alguna para sumar otra.")
+                % self.MAX_SAVED_VIEWS
+            )
+        else:
+            View.create(dict(values, user_id=self.env.user.id))
+        return self.get_saved_views()
+
+    @api.model
+    def delete_view(self, view_id):
+        self._check_access()
+        self.env["lqa.mercadolibre.catalog.view"].sudo().search(
+            [
+                ("id", "=", self._as_int(view_id, 0)),
+                ("user_id", "=", self.env.user.id),
+            ]
+        ).unlink()
+        return self.get_saved_views()
+
+    @api.model
+    def get_product_extra(self, item_id, sku="", seller_id=""):
+        """Lo que la lista no trae de una publicacion: como esta ahora, sus
+        mediciones de visitas y las otras publicaciones del mismo SKU.
+
+        Cada parte puede faltar sin que falten las demas.
+        """
+        self._check_access()
+        item_id = self._clean(item_id).upper()
+        sku = self._clean(sku)
+        seller_id = self._clean(seller_id)
+        if not re.fullmatch(r"MLA\d+", item_id):
+            raise UserError(_("El MLA no es válido."))
+        api_key = self._catalog_api_key()
+        if not api_key:
+            return {"configured": False}
+        base = self._catalog_endpoint().split("?", 1)[0].rstrip("/")
+        base = base.rsplit("/performance", 1)[0]
+        since = fields.Date.today() - timedelta(days=self.PRODUCT_VISITS_DAYS)
+        requests_by_part = {
+            "live": ("/lookup", {"ids": item_id}),
+            "visits": (
+                "/visit-history",
+                {"ids": item_id, "from": since.isoformat(), "limit": 500},
+            ),
+        }
+        if sku and seller_id.isdigit():
+            requests_by_part["siblings"] = (
+                "/by-sku",
+                {"sellerId": seller_id, "sku": sku},
+            )
+
+        def fetch(path, params):
+            response = requests.get(
+                base + path,
+                params=params,
+                headers={"Accept": "application/json", "x-internal-api-key": api_key},
+                timeout=http_timeout(self.PRODUCT_EXTRA_TIMEOUT),
+            )
+            response.raise_for_status()
+            return response.json()
+
+        parts = {}
+        with ThreadPoolExecutor(max_workers=len(requests_by_part)) as pool:
+            futures = {
+                part: pool.submit(fetch, path, params)
+                for part, (path, params) in requests_by_part.items()
+            }
+            for part, future in futures.items():
+                try:
+                    parts[part] = future.result()
+                except (requests.RequestException, ValueError) as error:
+                    log_http_failure("GET", base + requests_by_part[part][0], error=error)
+                    parts[part] = None
+        return self._product_extra_to_dict(item_id, parts)
+
+    def _product_extra_to_dict(self, item_id, parts):
+        def rows(part, key):
+            data = parts.get(part)
+            found = data.get(key) if isinstance(data, dict) else None
+            return [row for row in found or [] if isinstance(row, dict)]
+
+        live = next(
+            (row for row in rows("live", "products") if row.get("itemId") == item_id),
+            None,
+        )
+        return {
+            "configured": True,
+            "live": live
+            and {
+                "price": live.get("price"),
+                "status": live.get("status"),
+                "updatedAt": live.get("last_updated"),
+            },
+            "visits": [
+                {"at": row.get("capturedAt"), "visits": self._as_int(row.get("visits"), 0)}
+                for row in rows("visits", "snapshots")
+                if row.get("capturedAt")
+            ],
+            "visitsFailed": parts.get("visits") is None,
+            "siblings": [
+                {
+                    "itemId": row.get("itemId"),
+                    "title": row.get("title"),
+                    "listingTypeId": row.get("listingTypeId"),
+                    "status": row.get("status"),
+                    "price": row.get("price"),
+                    "stock": row.get("stock"),
+                }
+                for row in rows("siblings", "products")
+                if row.get("itemId") and row.get("itemId") != item_id
+            ][:30],
+        }
 
     def _request_catalog_query(self, endpoint, params):
         last_error = None
@@ -2711,7 +3102,20 @@ class LqaMercadolibreCatalogService(models.AbstractModel):
                 value = str(value).lower()
                 if value not in {"true", "false"}:
                     continue
-            params[key] = value
+            params[key] = value.strip() if isinstance(value, str) else value
+
+        # Un MLA entero (o el link de la publicacion) se busca por su indice:
+        # medio segundo, contra cinco de recorrer todos los titulos.
+        search = str(params.get("search") or "")
+        is_link = "mercadolibre.com" in search.lower() and "/p/" not in search.lower()
+        match = (
+            re.search(r"MLA-?(\d{9,})", search, re.I)
+            if is_link
+            else re.fullmatch(r"MLA-?(\d{9,})", search, re.I)
+        )
+        if match:
+            params.pop("search")
+            params["itemId"] = f"MLA{match.group(1)}"
 
         max_limit = max(self._as_int(max_limit, 100), 1)
         params["limit"] = min(

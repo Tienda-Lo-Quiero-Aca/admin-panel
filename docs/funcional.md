@@ -48,7 +48,19 @@ Los números se actualizan solos cada 5 minutos, o al tocar el botón ↻. Si un
 
 Todas las publicaciones de la cuenta de Mercado Libre, con su rendimiento: precio, stock, facturación, órdenes, unidades vendidas, visitas y conversión.
 
-**Filtros:** búsqueda por texto, marca, categoría, dominio, estado, condición, tipo de publicación, prefijo de SKU, mínimo de órdenes, mínimo de facturación, con o sin visitas, con o sin órdenes, y fecha de creación. Se puede ordenar por cualquiera de las métricas.
+**Vistas de un clic:** Más facturan · Vendían, sin stock · Últimas unidades · Visitas sin ventas · Convierten bien · Nuevas (publicadas en los últimos 7 días). Cualquier combinación de filtros y orden se puede sumar con **Guardar esta vista**; cada usuario ve solo las suyas (hasta 20).
+
+**Buscador:** título, SKU, marca, un MLA o el link de la publicación. Con un MLA o un link va directo a esa publicación. La tecla `/` lleva al buscador.
+
+**Filtros:** estado, marca, categoría, dominio, condición, tipo de publicación, moneda, SKU exacto o su comienzo, con o sin visitas, con o sin órdenes, mínimos y máximos de precio, stock y rendimiento, y fechas de publicación y de venta. Se ordena desde el selector o tocando el título de una columna.
+
+**Lista:** en tarjetas o en tabla. En la tabla se eligen las columnas, y el navegador recuerda la elección. Se puede escribir el número de página para saltar.
+
+**Detalle:** al tocar **Detalles** (o el título, en la tabla) se abre un panel con los datos completos, el historial de visitas, las otras publicaciones del mismo SKU y un aviso si el precio o el estado cambiaron después de armarse la lista. Se pasa de una a otra con las flechas del teclado y se cierra con Esc.
+
+**Selección:** con Shift se marca un rango. Lo elegido se mantiene al cambiar de página o de filtro. Se puede copiar los MLA o los SKU, llevarlos a [Pricing](#pricing), guardarlos en una carpeta o eliminarlos.
+
+**Qué tan al día está:** los números de rendimiento se recalculan cada 30 minutos en Catalog Sync. El panel guarda cada búsqueda 10 minutos y la comparte entre usuarios; arriba dice hace cuánto se actualizó, y tocándolo se vuelve a pedir. La lista aparece primero y el total de publicaciones puede llegar unos segundos después.
 
 Con un filtro aplicado se puede:
 

@@ -135,7 +135,8 @@ Toda la facturación pasa por Invoice API, que es la que habla con Xubio. Creden
 
 `GET https://catalog-meli.loquieroaca.com/analytics/products/performance`, sin credencial. Es el catálogo de Mercado Libre con su rendimiento.
 
-- Consulta del catálogo: 180 segundos de timeout, 2 intentos, y el resultado queda en caché 5 minutos.
+- Consulta del catálogo: 180 segundos de timeout, 2 intentos, y el resultado queda en caché 10 minutos para todos los usuarios. Ver [cómo se acelera](tecnico.md#procesos-en-segundo-plano).
+- **Detalle de una publicación** pide en paralelo `GET /analytics/products/lookup` (precio y estado al momento), `/visit-history` (120 días) y `/by-sku` (publicaciones del mismo SKU), con `x-internal-api-key` y 8 segundos de timeout. Sin clave, el panel muestra solo los datos de la lista.
 - **Guardar todo el filtro** en una carpeta pide páginas de 1.000, 4 en paralelo, en ciclos de 55 segundos que continúan cada minuto.
 - **Exportar a Excel** pide páginas de 1.000, en ciclos de 45 segundos.
 - **Importar MLAs** consulta los MLAs de a 5 por lote, 4 en paralelo, con un tope de 90 segundos por lote.
