@@ -15,6 +15,7 @@
                     <h1 t-esc="greeting"/>
                 </div>
                 <t t-call="lqa_admin_panel.SummaryRefresh"/>
+                <button type="button" class="o_lqa_home__me" title="Mi cuenta" aria-label="Mi cuenta" t-on-click="openAccount" t-esc="myInitial"/>
             </header>
 
             <nav t-if="props.favorites.length" class="o_lqa_home__favorites" aria-label="Accesos favoritos">

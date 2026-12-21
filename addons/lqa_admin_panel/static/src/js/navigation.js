@@ -755,6 +755,13 @@ patch(NavBar.prototype, {
         }
     },
 
+    lqaOpenAccount() {
+        this.lqaNavigation.mobileOpen = false;
+        return this.actionService.doAction("lqa_admin_panel.action_lqa_account", {
+            clearBreadcrumbs: true,
+        });
+    },
+
     lqaOpenMobileSidebar() {
         this.lqaNavigation.mobileOpen = true;
     },

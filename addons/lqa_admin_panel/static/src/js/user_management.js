@@ -12,6 +12,8 @@ const blankForm = () => ({
     role: "commercial",
     active: true,
     password: "",
+    totp: false,
+    is_current_user: false,
 });
 
 export class LqaUserManagement extends Component {
@@ -26,6 +28,8 @@ export class LqaUserManagement extends Component {
             users: [],
             query: "",
             form: blankForm(),
+            totpPassword: "",
+            totpBusy: false,
         });
 
         onMounted(() => this.loadUsers());
@@ -84,11 +88,40 @@ export class LqaUserManagement extends Component {
             role: user.role === "admin" ? "admin" : "commercial",
             active: user.active,
             password: "",
+            totp: user.totp,
+            is_current_user: user.is_current_user,
         };
+        this.state.totpPassword = "";
+    }
+
+    // Perdio el celular: se le quita la verificacion en dos pasos y la
+    // vuelve a activar desde Mi cuenta.
+    async disableTotp() {
+        const form = this.state.form;
+        this.state.totpBusy = true;
+        try {
+            const updated = await this.orm.call(
+                "lqa.user.management.service",
+                "disable_totp",
+                [form.id, this.state.totpPassword]
+            );
+            this.replaceUser(updated);
+            form.totp = false;
+            this.state.totpPassword = "";
+            this.notification.add(
+                `${updated.name} ya puede ingresar solo con la contraseña.`,
+                { type: "success" }
+            );
+        } catch (error) {
+            this.notifyError(error, "No se pudo quitar la verificación en dos pasos.");
+        } finally {
+            this.state.totpBusy = false;
+        }
     }
 
     resetForm() {
         this.state.form = blankForm();
+        this.state.totpPassword = "";
     }
 
     replaceUser(user) {

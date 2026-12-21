@@ -59,6 +59,11 @@
         <field name="params" eval="{'view': 'xubio_notas_credito'}"/>
     </record>
 
+    <record id="action_lqa_account" model="ir.actions.client">
+        <field name="name">Mi cuenta</field>
+        <field name="tag">lqa_admin_panel.account</field>
+    </record>
+
     <record id="action_lqa_administracion_claude" model="ir.actions.client">
         <field name="name">Claude</field>
         <field name="tag">lqa_admin_panel.claude_connections</field>

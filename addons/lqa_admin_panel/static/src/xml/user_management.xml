@@ -104,6 +104,28 @@
                             <input type="checkbox" t-model="state.form.active"/>
                             <span>Usuario activo</span>
                         </label>
+                        <div t-if="isEditing and state.form.totp and !state.form.is_current_user" class="o_lqa_users_2fa_box">
+                            <strong><i class="fa fa-shield" aria-hidden="true"/> Verificación en dos pasos activada</strong>
+                            <span>Si perdió el celular, quitásela y que la vuelva a activar desde Mi cuenta. Confirmá con tu contraseña.</span>
+                            <div>
+                                <input
+                                    type="password"
+                                    class="form-control"
+                                    placeholder="Tu contraseña"
+                                    aria-label="Tu contraseña"
+                                    autocomplete="current-password"
+                                    t-model="state.totpPassword"
+                                />
+                                <button
+                                    type="button"
+                                    class="btn btn-secondary"
+                                    t-att-disabled="state.totpBusy or !state.totpPassword"
+                                    t-on-click="disableTotp"
+                                >
+                                    Quitar
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="o_lqa_users_form__actions">
@@ -163,6 +185,9 @@
                                                 <strong>
                                                     <t t-esc="user.name"/>
                                                     <em t-if="user.is_current_user">Vos</em>
+                                                    <span t-if="user.totp" class="o_lqa_users_2fa" title="Tiene activada la verificación en dos pasos">
+                                                        <i class="fa fa-shield" aria-hidden="true"/> 2 pasos
+                                                    </span>
                                                 </strong>
                                                 <small t-esc="user.email || user.login"/>
                                             </div>

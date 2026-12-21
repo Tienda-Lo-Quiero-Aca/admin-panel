@@ -22,3 +22,4 @@ from . import retailers_service
 from . import retailers_teams_notification
 from . import updater_service
 from . import user_management_service
+from . import account_service

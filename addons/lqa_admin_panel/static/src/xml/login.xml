@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Usuarios que ya entraron desde este navegador. -->
+    <t t-inherit="web.login_user_switch" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if='state.users.length']" position="replace">
+            <t t-if="state.users.length">
+                <t t-if="state.displayUserChoice">
+                    <div class="oe_login_form o_user_switch o_lqa_login__users" t-ref="root">
+                        <p class="o_lqa_login__userslabel">Seguir como</p>
+                        <ul class="o_lqa_login__userlist">
+                            <li t-foreach="state.users" t-as="user" t-key="user_index">
+                                <button type="button" class="list-group-item-action o_lqa_login__userbtn" t-on-click="() => this.fillForm(user.login)">
+                                    <img class="o_lqa_login__avatar" t-att-src="getAvatarUrl(user)" alt=""/>
+                                    <span class="o_lqa_login__userid">
+                                        <strong t-esc="user.name"/>
+                                        <small t-esc="user.login"/>
+                                    </span>
+                                    <i class="fa fa-angle-right" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_lqa_login__forget" title="Olvidar en este navegador"
+                                        t-att-aria-label="'Olvidar a ' + user.name + ' en este navegador'"
+                                        t-on-click="() => this.remove(user)">
+                                    <i class="fa fa-times" aria-hidden="true"/>
+                                </button>
+                            </li>
+                        </ul>
+                        <button type="button" class="o_lqa_login__link" t-on-click="() => this.fillForm()">
+                            <i class="fa fa-user-circle-o" aria-hidden="true"/> Usar otro usuario
+                        </button>
+                    </div>
+                </t>
+                <t t-else="" t-portal="'label.form-label'">
+                    <button type="button" class="o_user_switch_btn o_lqa_login__switch" tabindex="1" t-on-click="() => this.toggleFormDisplay()">
+                        Elegir usuario
+                    </button>
+                </t>
+            </t>
+        </xpath>
+    </t>
+</templates>

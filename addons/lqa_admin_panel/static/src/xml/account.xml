@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.Account">
+        <div class="o_lqa_account">
+            <header class="o_lqa_account__header">
+                <span class="o_lqa_account__avatar" aria-hidden="true" t-esc="initial"/>
+                <div>
+                    <p>Mi cuenta</p>
+                    <h1 t-esc="state.account.name"/>
+                    <span t-esc="state.account.login"/>
+                </div>
+            </header>
+
+            <section t-attf-class="o_lqa_account__card {{ state.account.totp ? 'is-on' : '' }}" aria-labelledby="lqa-totp-title">
+                <div class="o_lqa_account__cardhead">
+                    <span class="o_lqa_account__icon" aria-hidden="true"><i class="fa fa-shield"/></span>
+                    <div class="o_lqa_account__intro">
+                        <h2 id="lqa-totp-title">Verificación en dos pasos</h2>
+                        <p>Además de la contraseña, al ingresar te pedimos un código que genera una app en tu celular. Si alguien consigue tu contraseña, igual no puede entrar.</p>
+                    </div>
+                    <span t-attf-class="o_lqa_account__pill {{ state.account.totp ? 'is-on' : '' }}">
+                        <i t-attf-class="fa {{ state.account.totp ? 'fa-check' : 'fa-circle-o' }}" aria-hidden="true"/>
+                        <t t-esc="state.account.totp ? 'Activada' : 'Desactivada'"/>
+                    </span>
+                </div>
+
+                <!-- Sin cambios en curso -->
+                <div t-if="state.step === 'idle'" class="o_lqa_account__body">
+                    <t t-if="state.account.totp">
+                        <p class="o_lqa_account__devices">
+                            <i class="fa fa-laptop" aria-hidden="true"/>
+                            <t t-if="state.account.devices === 0">Todos tus dispositivos piden el código.</t>
+                            <t t-elif="state.account.devices === 1">1 dispositivo no pide el código porque marcaste “No volver a pedirlo”.</t>
+                            <t t-else=""><t t-esc="state.account.devices"/> dispositivos no piden el código porque marcaste “No volver a pedirlo”.</t>
+                        </p>
+                        <div class="o_lqa_account__actions">
+                            <button t-if="state.account.devices" type="button" class="o_lqa_account__btn is-soft" t-att-disabled="state.busy" t-on-click="forgetDevices">
+                                Pedir el código en todos
+                            </button>
+                            <button type="button" class="o_lqa_account__btn is-danger" t-on-click="() => this.ask('disable')">
+                                Desactivar
+                            </button>
+                        </div>
+                    </t>
+                    <div t-else="" class="o_lqa_account__actions">
+                        <button type="button" class="o_lqa_account__btn" t-on-click="() => this.ask('enable')">
+                            Activar
+                        </button>
+                        <span class="o_lqa_account__hint">Te lleva dos minutos y necesitás el celular a mano.</span>
+                    </div>
+                </div>
+
+                <!-- Confirmar la contrasena -->
+                <form t-elif="state.step === 'password'" class="o_lqa_account__body" t-on-submit.prevent="confirmPassword">
+                    <label class="o_lqa_account__label" for="lqa-account-password">
+                        <t t-if="state.mode === 'disable'">Para desactivarla, confirmá tu contraseña</t>
+                        <t t-else="">Para empezar, confirmá tu contraseña</t>
+                    </label>
+                    <input id="lqa-account-password" t-ref="field" type="password" class="o_lqa_account__input"
+                           autocomplete="current-password" required="required" t-model="state.password"/>
+                    <p t-if="state.error" class="o_lqa_account__error" role="alert" t-esc="state.error"/>
+                    <div class="o_lqa_account__actions">
+                        <button type="submit" t-attf-class="o_lqa_account__btn {{ state.mode === 'disable' ? 'is-danger' : '' }}" t-att-disabled="state.busy or !state.password">
+                            <t t-esc="state.mode === 'disable' ? 'Desactivar' : 'Seguir'"/>
+                        </button>
+                        <button type="button" class="o_lqa_account__btn is-ghost" t-on-click="cancel">Cancelar</button>
+                    </div>
+                </form>
+
+                <!-- Escanear el QR y escribir el codigo -->
+                <form t-else="" class="o_lqa_account__body o_lqa_account__setup" t-on-submit.prevent="enable">
+                    <div class="o_lqa_account__qr">
+                        <img t-att-src="'data:image/png;base64,' + state.qrcode" alt="Código QR para la app de autenticación"/>
+                    </div>
+                    <ol class="o_lqa_account__steps">
+                        <li>
+                            <strong>Abrí una app de autenticación</strong>
+                            <span>Google Authenticator, Microsoft Authenticator o 1Password. Si no tenés ninguna, bajala del App Store o Google Play.</span>
+                        </li>
+                        <li>
+                            <strong>Escaneá el código QR con la app</strong>
+                            <span>¿No podés escanearlo? Cargá esta clave a mano:</span>
+                            <span class="o_lqa_account__secret">
+                                <code t-esc="state.secret"/>
+                                <button type="button" t-on-click="copySecret" t-esc="state.copied ? 'Copiada' : 'Copiar'"/>
+                            </span>
+                        </li>
+                        <li>
+                            <label for="lqa-account-code"><strong>Escribí el código de 6 números que muestra la app</strong></label>
+                            <input id="lqa-account-code" t-ref="field" class="o_lqa_account__input o_lqa_account__code"
+                                   inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"
+                                   t-att-value="state.code" t-on-input="onCode"/>
+                            <p t-if="state.error" class="o_lqa_account__error" role="alert" t-esc="state.error"/>
+                            <div class="o_lqa_account__actions">
+                                <button type="submit" class="o_lqa_account__btn" t-att-disabled="state.busy or state.code.length !== 6">Activar</button>
+                                <button type="button" class="o_lqa_account__btn is-ghost" t-on-click="cancel">Cancelar</button>
+                            </div>
+                        </li>
+                    </ol>
+                </form>
+            </section>
+        </div>
+    </t>
+</templates>

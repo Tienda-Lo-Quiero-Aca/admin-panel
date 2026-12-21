@@ -259,6 +259,10 @@ El administrador de Odoo (`base.group_system`) hereda *Administrador del panel*,
 
 Los permisos se verifican en el servidor: cada método público de un servicio llama a `_check_access()` antes de hacer nada. Ocultar un botón en la pantalla nunca es la única barrera.
 
+**Ingreso.** El módulo depende de `auth_signup` y `auth_totp` (los dos vienen instalados con Odoo) y reescribe en español sus pantallas: `views/login_views.xml`, `static/src/js/login.js`, `static/src/xml/login.xml` y `static/src/scss/login.scss`. `data/auth_config.xml` deja `auth_signup.invitation_scope` en `b2b` en cada actualización, así que `/web/signup` responde 404. El botón de Odoo.com se oculta por CSS; el proveedor sigue configurado.
+
+**Verificación en dos pasos.** `lqa.account.service` (Mi cuenta) usa lo de `auth_totp`: pide la contraseña con `_check_credentials`, deja `identity-check-last` en la sesión como el diálogo de Odoo y llama a `action_totp_enable_wizard`, `auth_totp.wizard.enable` y `action_totp_disable`. Un usuario con dos pasos ya no puede usar XML-RPC con su contraseña: necesita una API key. `lqa.user.management.service.disable_totp` se la quita a otro usuario.
+
 ---
 
 ## Interfaz

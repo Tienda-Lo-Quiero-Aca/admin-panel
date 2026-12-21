@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- Nadie se crea una cuenta desde el login: los usuarios los da de alta
+         un administrador. Se aplica en cada actualizacion del modulo. -->
+    <function model="ir.config_parameter" name="set_param">
+        <value>auth_signup.invitation_scope</value>
+        <value>b2b</value>
+    </function>
+</odoo>

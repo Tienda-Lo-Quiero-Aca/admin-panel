@@ -18,6 +18,10 @@ Qué se puede hacer en cada sección del panel, con qué límites y quién puede
 
 ## Cómo se navega
 
+**Ingreso.** Con email y contraseña. Desde un navegador donde ya entraste, el panel te ofrece **Seguir como** con tu nombre, y solo pedís la contraseña; con la ✕ se olvida ese usuario en ese navegador. El ojo muestra la contraseña y, si está activado Bloq Mayús, aparece un aviso. **¿La olvidaste?** manda un email para elegir una nueva; si no llega, un administrador la cambia desde Usuarios y permisos. Nadie puede crearse una cuenta desde el ingreso: los usuarios los da de alta un administrador.
+
+**Mi cuenta.** Se abre tocando tu inicial al lado de actualizar, en el inicio, o tu nombre abajo del menú. Ahí se activa la **verificación en dos pasos**: además de la contraseña, al ingresar se pide un código de 6 números de una app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password). Para activarla se confirma la contraseña, se escanea el QR con la app y se escribe el primer código. Al ingresar se puede marcar **No volver a pedirlo en este dispositivo**; desde Mi cuenta se vuelve a pedir en todos. Desactivarla también pide la contraseña.
+
 El panel tiene tres áreas: **Comercial** (MercadoLibre, Actualizador, Automeli y Retailers), **Administración** (facturación en Xubio) y **Configuración** (usuarios y parámetros). Todo se recorre desde el menú de la izquierda. La pantalla abierta se ve como una pestaña unida al contenido. Al entrar se despliega solo el módulo en el que estás; los demás se abren con un clic. Abajo, en **Otras áreas**, se pasa directo de un área a otra sin volver al inicio.
 
 **Dashboard inicial.** Muestra seis resúmenes. Cinco traen lo de hoy, el total de 7 días y un gráfico por día (al señalar una barra, el número grande pasa a ser el de ese día). Cada tarjeta abre su sección.
@@ -365,6 +369,7 @@ Alta y edición de los accesos al panel, sin depender del correo: la contraseña
 - La contraseña tiene que tener al menos 8 caracteres.
 - Un usuario se puede desactivar sin borrarlo.
 - Nadie puede quitarse a sí mismo el permiso de administrador.
+- Los que tienen la verificación en dos pasos llevan la marca **2 pasos**. Si alguien perdió el celular, al editarlo se le puede quitar (con la contraseña del administrador) y la vuelve a activar desde Mi cuenta.
 
 Solo los administradores del panel ven esta sección.
 

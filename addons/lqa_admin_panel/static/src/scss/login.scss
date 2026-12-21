@@ -1,12 +1,624 @@
-.o_lqa_login_logo_wrap {
+// Pantallas de ingreso: login, verificacion en dos pasos y contrasena.
+
+$lg-ink: #16192c;
+$lg-muted: #626a85;
+$lg-accent: #4450c9;
+$lg-accent-dark: #343fae;
+$lg-tint: #eef0fd;
+$lg-border: #dfe2ee;
+$lg-red: #b0232f;
+$lg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+body.o_lqa_login {
+    min-height: 100vh;
     background: #fff;
+    color: $lg-ink;
+    -webkit-font-smoothing: antialiased;
+
+    #wrapwrap,
+    main {
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    // El formulario, centrado en su mitad.
+    main > .container {
+        display: flex;
+        max-width: none;
+        align-items: center;
+        justify-content: center;
+        padding: 48px 24px !important;
+        background: #fff;
+    }
+
+    a {
+        color: $lg-accent;
+    }
+
+    // "Ingresar con Odoo.com" no se usa.
+    .o_login_auth {
+        display: none !important;
+    }
+}
+
+// ------------------------------------------------------------ marca
+
+.o_lqa_login__brand {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 44px 52px;
+    background:
+        radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 60%),
+        linear-gradient(155deg, #5763e3 0%, #3d48bd 55%, #2c348f 100%);
+    color: #fff;
+
+    // Dos circulos suaves de fondo, para que no sea un plano.
+    &::before,
+    &::after {
+        position: absolute;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.06);
+        content: "";
+        pointer-events: none;
+    }
+
+    &::before {
+        right: -120px;
+        bottom: -160px;
+        width: 440px;
+        height: 440px;
+    }
+
+    &::after {
+        right: 120px;
+        bottom: 160px;
+        width: 160px;
+        height: 160px;
+    }
+
+    small {
+        position: relative;
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 13px;
+    }
+}
+
+.o_lqa_login__brandtop {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.o_lqa_login__appicon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(10, 14, 60, 0.25);
+    object-fit: cover;
+}
+
+.o_lqa_login__pitch {
+    position: relative;
+    max-width: 460px;
+
+    h2 {
+        margin: 0 0 14px;
+        color: #fff;
+        font-size: 36px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.12;
+    }
+
+    p {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 16px;
+        line-height: 1.5;
+    }
+}
+
+.o_lqa_login__marks {
+    display: flex;
+    gap: 10px;
+    margin-top: 28px;
+
+    img {
+        width: 44px;
+        height: 44px;
+        padding: 6px;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 6px 18px rgba(10, 14, 60, 0.2);
+        object-fit: contain;
+    }
+}
+
+// ------------------------------------------------------------ tarjeta
+
+.o_lqa_login__card.card {
+    width: 100%;
+    max-width: 400px;
+    --bs-card-bg: transparent;
+    background: transparent;
+    box-shadow: none;
+    animation: o_lqa_login_in 0.45s $lg-ease both;
+
+    > .card-body {
+        padding: 0;
+    }
+}
+
+.o_lqa_login_logo_wrap {
+    margin-bottom: 32px;
 }
 
 .o_lqa_login_logo {
     display: block;
     width: auto;
-    max-width: 178px;
-    max-height: 72px;
-    margin: 0 auto;
+    height: 52px;
+    margin-left: -6px;
     object-fit: contain;
+}
+
+.o_lqa_login__title {
+    margin-bottom: 26px;
+
+    h1 {
+        margin: 0 0 6px;
+        color: $lg-ink;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+    }
+
+    p {
+        margin: 0;
+        color: $lg-muted;
+        font-size: 15px;
+        line-height: 1.45;
+    }
+}
+
+.o_lqa_login__shield {
+    display: grid;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 18px;
+    place-items: center;
+    border-radius: 16px;
+    background: $lg-tint;
+    color: $lg-accent;
+    font-size: 24px;
+
+    &.is-ok {
+        background: #e6f6ee;
+        color: #127a4a;
+    }
+}
+
+// ------------------------------------------------------------ campos
+
+.o_lqa_login {
+    .form-label,
+    .oe_reset_password_form label,
+    .oe_signup_form label {
+        align-items: center;
+        margin-bottom: 6px;
+        color: $lg-ink;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .form-control,
+    .form-control-sm {
+        height: 48px;
+        padding: 0 14px;
+        border: 1px solid $lg-border;
+        border-radius: 12px;
+        background: #fff;
+        color: $lg-ink;
+        font-size: 16px;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+        &::placeholder {
+            color: #a3a9bf;
+        }
+
+        &:focus {
+            border-color: $lg-accent;
+            box-shadow: 0 0 0 4px rgba(68, 80, 201, 0.14);
+        }
+    }
+
+    .mb-3 {
+        margin-bottom: 18px !important;
+    }
+
+    .alert {
+        padding: 12px 14px;
+        border: 0;
+        border-radius: 12px;
+        font-size: 14px;
+    }
+
+    .alert-danger {
+        background: #fdeaec;
+        color: $lg-red;
+    }
+
+    .alert-success {
+        background: #e6f6ee;
+        color: #127a4a;
+    }
+
+    .oe_login_buttons {
+        padding-top: 6px !important;
+    }
+
+    .btn-primary {
+        position: relative;
+        min-height: 50px;
+        border: 0;
+        border-radius: 12px;
+        background: $lg-accent;
+        color: #fff;
+        font-size: 16px;
+        font-weight: 650;
+        transition: background-color 0.15s ease, transform 0.1s ease-out;
+
+        &:hover,
+        &:focus-visible {
+            background: $lg-accent-dark;
+            color: #fff;
+        }
+
+        &:active {
+            transform: scale(0.98);
+        }
+
+        // Mandando: el texto se va y aparece una ruedita.
+        &.is-loading {
+            color: transparent !important;
+            pointer-events: none;
+
+            &::after {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: 20px;
+                height: 20px;
+                margin: -10px 0 0 -10px;
+                border: 2px solid rgba(255, 255, 255, 0.35);
+                border-top-color: #fff;
+                border-radius: 50%;
+                animation: o_lqa_login_spin 0.7s linear infinite;
+                content: "";
+            }
+        }
+    }
+}
+
+.o_lqa_login__forgot {
+    color: $lg-accent;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.o_lqa_login__password {
+    position: relative;
+
+    .form-control {
+        padding-right: 52px;
+    }
+}
+
+.o_lqa_login__eye {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: $lg-muted;
+    font-size: 17px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background: #f0f1f8;
+        color: $lg-ink;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $lg-accent;
+        outline-offset: 0;
+    }
+}
+
+.o_lqa_login__caps {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    color: $lg-red;
+    font-size: 13px;
+    font-weight: 600;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.o_lqa_login__link {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 6px;
+    border: 0;
+    background: none;
+    color: $lg-accent;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.o_lqa_login__switch {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $lg-accent;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+// ------------------------------------------------------------ usuarios recordados
+
+.o_lqa_login__users {
+    margin: 0 !important;
+}
+
+.o_lqa_login__userslabel {
+    margin: 0 0 10px;
+    color: $lg-muted;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.o_lqa_login__userlist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        position: relative;
+    }
+}
+
+.o_lqa_login__userbtn {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 52px 12px 12px;
+    border: 1px solid $lg-border;
+    border-radius: 16px;
+    background: #fff;
+    color: $lg-ink;
+    text-align: left;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease-out;
+
+    &:hover,
+    &:focus-visible {
+        border-color: $lg-accent;
+        box-shadow: 0 0 0 4px rgba(68, 80, 201, 0.1);
+        outline: 0;
+    }
+
+    &:active {
+        transform: scale(0.99);
+    }
+
+    > .fa {
+        margin-left: auto;
+        color: #a3a9bf;
+        font-size: 20px;
+    }
+}
+
+.o_lqa_login__avatar {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 50%;
+    background: $lg-tint;
+    object-fit: cover;
+}
+
+.o_lqa_login__userid {
+    min-width: 0;
+
+    strong,
+    small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    strong {
+        font-size: 16px;
+        font-weight: 650;
+    }
+
+    small {
+        color: $lg-muted;
+        font-size: 13.5px;
+    }
+}
+
+.o_lqa_login__forget {
+    position: absolute;
+    top: 50%;
+    right: 34px;
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #a3a9bf;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+
+    li:hover &,
+    &:focus-visible {
+        opacity: 1;
+    }
+
+    &:hover {
+        background: #fdeaec;
+        color: $lg-red;
+    }
+}
+
+// Mientras Odoo decide si muestra los usuarios o el formulario, una
+// ruedita en lugar de la tarjeta vacia.
+.o_lqa_login__card:has(owl-component:empty):has(form.oe_login_form.d-none) > .card-body::after {
+    display: block;
+    width: 26px;
+    height: 26px;
+    margin: 12px auto;
+    border: 2px solid $lg-border;
+    border-top-color: $lg-accent;
+    border-radius: 50%;
+    animation: o_lqa_login_spin 0.7s linear infinite;
+    content: "";
+}
+
+// ------------------------------------------------------------ dos pasos
+
+.o_lqa_login__code.form-control {
+    height: 56px;
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: 0.3em;
+    text-align: center;
+
+    &::placeholder {
+        letter-spacing: 0.3em;
+    }
+}
+
+.o_lqa_login__remember {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 18px;
+    color: $lg-muted;
+    font-size: 14px;
+    font-weight: 500 !important;
+    cursor: pointer;
+
+    input {
+        width: 18px;
+        height: 18px;
+        accent-color: $lg-accent;
+    }
+}
+
+// ------------------------------------------------------------ animaciones
+
+@keyframes o_lqa_login_in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes o_lqa_login_spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_lqa_login__card.card {
+        animation: none;
+    }
+}
+
+// ------------------------------------------------------------ celular
+
+@media (max-width: 900px) {
+    body.o_lqa_login {
+        main {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        main > .container {
+            align-items: flex-start;
+            padding: 40px 22px !important;
+        }
+    }
+
+    .o_lqa_login__brand {
+        display: none;
+    }
+
+    .o_lqa_login_logo_wrap {
+        margin-bottom: 28px;
+    }
+
+    .o_lqa_login_logo {
+        height: 48px;
+    }
+
+    .o_lqa_login__title h1 {
+        font-size: 25px;
+    }
+
+    .o_lqa_login__forget {
+        opacity: 1;
+    }
 }

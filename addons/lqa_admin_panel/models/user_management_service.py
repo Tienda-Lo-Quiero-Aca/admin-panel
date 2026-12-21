@@ -110,6 +110,21 @@ class LqaUserManagementService(models.AbstractModel):
         self._apply_role(user, role)
         return self._serialize_user(user)
 
+    @api.model
+    def disable_totp(self, user_id, password):
+        """Quita la verificacion en dos pasos de otro usuario (perdio el
+        celular). Pide la contrasena del administrador."""
+        self._check_access()
+        self.env["lqa.account.service"]._confirm_password(password)
+        user = self.env["res.users"].sudo().with_context(active_test=False).browse(int(user_id)).exists()
+        if not user or user.share:
+            raise UserError(_("No se encontró el usuario."))
+        if user == self.env.user:
+            raise UserError(_("La tuya la quitás desde Mi cuenta."))
+        user._revoke_all_devices()
+        user.write({"totp_secret": False})
+        return self._serialize_user(user)
+
     def _check_access(self):
         if not self.env.user.has_group("lqa_admin_panel.group_lqa_admin"):
             raise AccessError(_("No tenés permisos para administrar usuarios."))
@@ -124,6 +139,7 @@ class LqaUserManagementService(models.AbstractModel):
             "role": self._role_for_user(user),
             "role_label": self._role_label(user),
             "is_current_user": user.id == self.env.uid,
+            "totp": bool(user.totp_enabled),
         }
 
     def _role_for_user(self, user):

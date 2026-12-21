@@ -1,14 +1,211 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Pantallas de ingreso: login, verificacion en dos pasos y cambio de
+    contrasena. Mismo armado para todas (login_layout), textos en espanol.
+-->
 <odoo>
-    <template id="lqa_login_layout_brand" inherit_id="web.login_layout" name="LQA Login Logo">
+    <template id="lqa_login_layout_brand" inherit_id="web.login_layout" name="LQA Login Layout">
+        <xpath expr="//t[@t-set='body_classname']" position="attributes">
+            <attribute name="t-value">'bg-100 o_lqa_login'</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('container')]" position="before">
+            <aside class="o_lqa_login__brand" aria-hidden="true">
+                <div class="o_lqa_login__brandtop">
+                    <img src="/lqa_admin_panel/static/src/img/tienda-logo-app.png?v=4" alt="" class="o_lqa_login__appicon"/>
+                    <span>Panel interno</span>
+                </div>
+                <div class="o_lqa_login__pitch">
+                    <h2>Todo Tienda Lo Quiero Acá, en un solo lugar.</h2>
+                    <p>Publicaciones, órdenes, facturas y el Actualizador, con los datos al día.</p>
+                    <div class="o_lqa_login__marks">
+                        <img src="/lqa_admin_panel/static/src/img/brands/mercadolibre-mark.png" alt=""/>
+                        <img src="/lqa_admin_panel/static/src/img/brands/fravega-mark.png" alt=""/>
+                        <img src="/lqa_admin_panel/static/src/img/brands/automeli-mark.png" alt=""/>
+                        <img src="/lqa_admin_panel/static/src/img/brands/xubio-mark.png" alt=""/>
+                        <img src="/lqa_admin_panel/static/src/img/brands/claude-mark.png" alt=""/>
+                    </div>
+                </div>
+                <small>Acceso solo para el equipo de Tienda Lo Quiero Acá.</small>
+            </aside>
+        </xpath>
+        <xpath expr="//div[hasclass('card-body')]/.." position="attributes">
+            <attribute name="style"/>
+            <attribute name="t-attf-class">card border-0 mx-auto {{login_card_classes}} o_database_list o_lqa_login__card</attribute>
+        </xpath>
         <xpath expr="//div[contains(@class, 'text-center') and contains(@class, 'border-bottom')][1]" position="replace">
-            <div class="text-center pb-3 border-bottom mb-4 o_lqa_login_logo_wrap">
+            <div class="o_lqa_login_logo_wrap">
                 <img
                     src="/lqa_admin_panel/static/src/img/tienda-logo-navbar.png?v=3"
-                    alt="Tienda Lo Quiero Aca"
+                    alt="Tienda Lo Quiero Acá"
                     class="o_lqa_login_logo"
                 />
             </div>
+        </xpath>
+        <!-- Sin "Powered by Odoo" ni el administrador de bases. -->
+        <xpath expr="//div[hasclass('card-body')]/div[@t-if='not disable_footer']" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+    </template>
+
+    <template id="lqa_login_form" inherit_id="web.login" name="LQA Login">
+        <xpath expr="//owl-component[@name='web.user_switch']" position="before">
+            <div class="o_lqa_login__title">
+                <h1>Ingresá al panel</h1>
+                <p>Con el email y la contraseña de tu usuario.</p>
+            </div>
+        </xpath>
+        <xpath expr="//label[@for='login']" position="replace">
+            <label for="login" class="form-label d-flex justify-content-between">Email</label>
+        </xpath>
+        <xpath expr="//input[@id='login']" position="attributes">
+            <attribute name="placeholder">nombre@loquieroaca.com</attribute>
+            <attribute name="inputmode">email</attribute>
+        </xpath>
+        <xpath expr="//label[@for='password']" position="replace">
+            <label for="password" class="form-label d-flex justify-content-between">
+                Contraseña
+                <a t-if="reset_password_enabled" class="o_lqa_login__forgot" tabindex="1"
+                   t-attf-href="/web/reset_password?{{ keep_query() }}">¿La olvidaste?</a>
+            </label>
+        </xpath>
+        <xpath expr="//input[@id='password']" position="replace">
+            <div class="o_lqa_login__password">
+                <input type="password" placeholder="Tu contraseña" name="password" id="password"
+                       class="form-control" required="required" autocomplete="current-password"
+                       t-att-autofocus="'autofocus' if login else None" maxlength="4096"/>
+                <button type="button" class="o_lqa_login__eye" aria-label="Mostrar contraseña"
+                        title="Mostrar contraseña" aria-controls="password" aria-pressed="false">
+                    <i class="fa fa-eye" aria-hidden="true"/>
+                </button>
+            </div>
+            <p class="o_lqa_login__caps" role="status" hidden="hidden">
+                <i class="fa fa-arrow-up" aria-hidden="true"/> Está activado Bloq Mayús
+            </p>
+        </xpath>
+        <xpath expr="//p[@t-if='error']" position="replace">
+            <p class="alert alert-danger" t-if="error" role="alert">
+                <t t-esc="{
+                    'Wrong login/password': 'El email o la contraseña no son correctos.',
+                    'Too many login failures, please wait a bit before trying again.': 'Hubo demasiados intentos. Esperá un minuto y probá de nuevo.',
+                    'Only employees can access this database. Please contact the administrator.': 'Tu usuario no tiene acceso al panel. Pedíselo a un administrador.',
+                }.get(error, error)"/>
+            </p>
+        </xpath>
+        <xpath expr="//p[@t-if='message']" position="replace">
+            <p class="alert alert-success" t-if="message" role="status">
+                <t t-esc="{
+                    'Password reset instructions sent to your email': 'Te mandamos un email con los pasos para cambiar la contraseña.',
+                }.get(message, message)"/>
+            </p>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit'][1]" position="replace">
+            <button type="submit" class="btn btn-primary">Ingresar</button>
+        </xpath>
+    </template>
+
+    <!-- Segundo paso: el codigo de la app de autenticacion. -->
+    <template id="lqa_login_totp" inherit_id="auth_totp.auth_totp_form" name="LQA Login TOTP">
+        <xpath expr="//div[hasclass('oe_login_form')]" position="replace">
+            <div class="oe_login_form o_lqa_login__totp">
+                <div class="o_lqa_login__title">
+                    <span class="o_lqa_login__shield" aria-hidden="true"><i class="fa fa-shield"/></span>
+                    <h1>Verificación en dos pasos</h1>
+                    <p>Escribí el código de 6 números que te muestra tu app de autenticación.</p>
+                </div>
+                <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="redirect" t-att-value="redirect"/>
+                    <div class="mb-3">
+                        <label class="form-label" for="totp_token">Código</label>
+                        <input id="totp_token" name="totp_token" class="form-control o_lqa_login__code"
+                               autocomplete="one-time-code" inputmode="numeric" autofocus="autofocus"
+                               required="required" placeholder="123 456" maxlength="7"/>
+                    </div>
+                    <p class="alert alert-danger" t-if="error" role="alert">
+                        <t t-esc="{
+                            'Verification failed, please double-check the 6-digit code': 'El código no es correcto. Revisalo y probá de nuevo.',
+                            'Invalid authentication code format.': 'El código tiene que tener 6 números.',
+                        }.get(error, error)"/>
+                    </p>
+                    <label class="o_lqa_login__remember" for="switch-remember">
+                        <input type="checkbox" name="remember" id="switch-remember" value="1"/>
+                        <span>No volver a pedirlo en este dispositivo</span>
+                    </label>
+                    <div class="oe_login_buttons d-grid mb-1">
+                        <button type="submit" class="btn btn-primary">Verificar</button>
+                    </div>
+                </form>
+                <form method="POST" action="/web/session/logout">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <button type="submit" class="o_lqa_login__link">Volver a ingresar con otro usuario</button>
+                </form>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- Olvide la contrasena y elegir una nueva. -->
+    <template id="lqa_login_reset" inherit_id="auth_signup.reset_password" name="LQA Reset Password">
+        <xpath expr="//div[@t-if='message']" position="replace">
+            <div t-if="message" class="oe_login_form">
+                <div class="o_lqa_login__title">
+                    <span class="o_lqa_login__shield is-ok" aria-hidden="true"><i class="fa fa-envelope-o"/></span>
+                    <h1>Revisá tu email</h1>
+                    <p t-esc="{
+                        'Password reset instructions sent to your email': 'Te mandamos un email con los pasos para elegir una contraseña nueva.',
+                    }.get(message, message)"/>
+                </div>
+                <a href="/web/login" class="o_lqa_login__link">Volver a ingresar</a>
+            </div>
+        </xpath>
+        <xpath expr="//form[hasclass('oe_reset_password_form')]" position="before">
+            <div t-if="not message" class="o_lqa_login__title">
+                <h1 t-if="token and not invalid_token">Elegí tu contraseña</h1>
+                <h1 t-else="">¿Olvidaste la contraseña?</h1>
+                <p t-if="token and not invalid_token">Tiene que tener al menos 8 caracteres.</p>
+                <p t-else="">Escribí tu email y te mandamos los pasos para elegir una nueva.</p>
+            </div>
+        </xpath>
+        <xpath expr="//label[@for='login']" position="replace">
+            <label for="login" class="form-label">Email</label>
+        </xpath>
+        <xpath expr="//p[@t-if='error']" position="replace">
+            <p class="alert alert-danger" t-if="error" role="alert">
+                <t t-esc="{
+                    'Could not reset your password': 'No pudimos mandarte el email. Pedile a un administrador que te cambie la contraseña.',
+                    'Passwords do not match; please retype them.': 'Las contraseñas no coinciden. Escribilas de nuevo.',
+                    'Invalid signup token': 'El enlace venció o ya se usó. Pedí uno nuevo.',
+                }.get(error, error)"/>
+            </p>
+        </xpath>
+        <xpath expr="//button[@type='submit']" position="replace">
+            <button type="submit" class="btn btn-primary">
+                <t t-if="token and not invalid_token">Guardar contraseña</t>
+                <t t-else="">Mandarme el email</t>
+            </button>
+        </xpath>
+        <xpath expr="//a[@t-if='not token']" position="replace">
+            <a t-if="not token" class="o_lqa_login__link" t-attf-href="/web/login?{{ keep_query() }}">Volver a ingresar</a>
+        </xpath>
+        <xpath expr="//a[@t-if='invalid_token']" position="replace">
+            <a t-if="invalid_token" class="o_lqa_login__link" href="/web/login">Volver a ingresar</a>
+        </xpath>
+    </template>
+
+    <template id="lqa_login_fields" inherit_id="auth_signup.fields" name="LQA Signup Fields">
+        <xpath expr="//label[@for='login']" position="replace">
+            <label for="login" class="form-label">Email</label>
+        </xpath>
+        <xpath expr="//label[@for='name']" position="replace">
+            <label for="name" class="form-label">Nombre</label>
+        </xpath>
+        <xpath expr="//input[@id='name']" position="attributes">
+            <attribute name="placeholder">Nombre y apellido</attribute>
+        </xpath>
+        <xpath expr="//label[@for='password']" position="replace">
+            <label for="password" class="form-label">Contraseña nueva</label>
+        </xpath>
+        <xpath expr="//label[@for='confirm_password']" position="replace">
+            <label for="confirm_password" class="form-label">Repetí la contraseña</label>
         </xpath>
     </template>
 </odoo>

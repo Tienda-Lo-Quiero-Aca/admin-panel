@@ -4,6 +4,7 @@
 // Actualizador de las ultimas 24 horas y accesos a cada area.
 
 import { Component, useState } from "@odoo/owl";
+import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 
 import { LqaClaudeHome } from "./claude_connections";
@@ -86,6 +87,14 @@ export class LqaHome extends Component {
     }
 
     // ------------------------------------------------------------ encabezado
+
+    get myInitial() {
+        return (user.name || user.login || "?").trim().charAt(0).toUpperCase();
+    }
+
+    openAccount() {
+        this.action.doAction(ACTION + "account", { clearBreadcrumbs: true });
+    }
 
     get greeting() {
         const hour = new Date().getHours();

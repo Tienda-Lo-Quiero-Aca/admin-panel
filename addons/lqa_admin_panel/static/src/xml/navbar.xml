@@ -92,11 +92,18 @@
 
                 <div class="o_lqa_sidebar__footer">
                     <div class="o_lqa_sidebar__user">
-                        <span class="o_lqa_sidebar__user-avatar" t-esc="lqaUserInitial"/>
-                        <div class="o_lqa_sidebar__user-id">
-                            <strong t-esc="lqaUserName"/>
-                            <small t-esc="lqaCompanyName"/>
-                        </div>
+                        <button
+                            type="button"
+                            class="o_lqa_sidebar__me"
+                            title="Mi cuenta"
+                            t-on-click="lqaOpenAccount"
+                        >
+                            <span class="o_lqa_sidebar__user-avatar" t-esc="lqaUserInitial"/>
+                            <span class="o_lqa_sidebar__user-id">
+                                <strong t-esc="lqaUserName"/>
+                                <small>Mi cuenta</small>
+                            </span>
+                        </button>
                         <button
                             type="button"
                             class="o_lqa_sidebar__collapse"

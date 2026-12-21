@@ -460,3 +460,49 @@
         max-width: none;
     }
 }
+
+// Verificacion en dos pasos.
+.o_lqa_users_2fa {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e6f6ee;
+    color: #127a4a;
+    font-size: 11px;
+    font-weight: 650;
+    vertical-align: 1px;
+}
+
+.o_lqa_users_2fa_box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #f3f9f6;
+
+    strong {
+        color: #127a4a;
+        font-size: 13.5px;
+    }
+
+    span {
+        color: #626a85;
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+
+    div {
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+    }
+
+    .form-control {
+        min-width: 0;
+        flex: 1;
+    }
+}
