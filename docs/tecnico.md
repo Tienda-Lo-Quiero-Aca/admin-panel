@@ -161,6 +161,8 @@ Los parámetros se guardan como `lqa_admin_panel.<clave>`. Ajustes está en **Aj
 | API key Pricing | `mercadolibre_pricing_api_key` | `LQA_MERCADOLIBRE_PRICING_API_KEY` | — |
 | Timeout Pricing | `mercadolibre_pricing_timeout_seconds` | `LQA_MERCADOLIBRE_PRICING_TIMEOUT_SECONDS` | 300 |
 
+Las **Variables del cálculo** de Pricing salen de `GET /internal/pricing/variables` en la misma base que la URL Pricing (todo lo anterior a `/internal/`) y con la misma API key. El servidor las guarda 5 minutos; el navegador nunca ve la clave. **Probar otro precio** llama a la URL Pricing con una sola fila y no guarda nada.
+
 ### Datadog
 
 Lo usa la Auditoría del Actualizador.

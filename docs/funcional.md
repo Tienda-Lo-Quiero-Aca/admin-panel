@@ -111,7 +111,17 @@ Calcula rentabilidad y **precio sugerido** de publicaciones de Mercado Libre. Ha
 | **CSV** | Columnas `mla`, `sku`, `tipo_publicacion`, `precio` y `categoria`. | 5.000 filas |
 | **Carga manual** | Las mismas columnas, pegadas como CSV con encabezados o como lista JSON. | 5.000 filas |
 
-Cada fila necesita MLA, categoría, tipo de publicación, SKU y precio de venta; si falta alguno, el panel indica qué filas lo tienen incompleto. El resultado muestra, por publicación, el precio sugerido, el profit y el margen, y se descarga en Excel. Los lotes con error se pueden **reintentar** sin repetir los que salieron bien. Cuando un proceso termina, el panel lo avisa aunque estés en otra sección (lo revisa cada 30 segundos).
+Cada fila necesita MLA, categoría, tipo de publicación, SKU y precio de venta; si falta alguno, el panel indica qué filas lo tienen incompleto. Con **Por MLA** alcanza con pegar los MLA (o los links): el resto sale de Catalog Sync, y un precio al lado del MLA se usa para simular.
+
+**Variables del cálculo.** Arriba a la derecha se ven el dólar que usa el cálculo y la ganancia objetivo. **Variables del cálculo** despliega todo lo que price-api toma hoy: dólar TLQ y AMCO (con el MEP y el oficial de los que salen), cuándo se cotizó, ganancia objetivo, impuestos, costos fijos, courier, importación y la comisión de los otros canales. Si la cotización venció porque CriptoYa no responde, aparece un aviso. Es solo para ver: los valores se cambian en price-api.
+
+**Resultado.** Arriba, la ganancia total, el margen sobre ventas (pesa más lo que más se vende), cuántas publicaciones conviene subir o tienen margen para bajar según el precio sugerido, y qué parte se pudo calcular. Una barra reparte las publicaciones en *margen sano* (15 % o más), *margen bajo*, *con pérdida*, *no calculadas*, *sin costo*, *errores* y *pendientes*; tocar una franja filtra la tabla. Cada fila muestra el margen con una barrita y el precio sugerido con cuánto se aleja del actual.
+
+**No calculadas.** price-api responde en cero cuando le falta un dato: el SKU en madre, los impuestos de la categoría o la comisión de MercadoLibre. Esas filas se muestran aparte (antes se contaban como "sin costo") con el motivo que informa price-api (SKU que no está en madre, categoría sin impuestos, sin comisión de MercadoLibre o SKU sin categoría), y el resumen cuenta cuántas hay por motivo. Si todas fallan solo por la comisión, el panel avisa que suele ser la conexión entre price-api y MercadoLibre y no los productos. En el Excel figuran como *No calculado* con el motivo y **Reintentar** las vuelve a mandar junto con las de error, sin repetir las que salieron bien.
+
+**Detalle de una fila.** Al abrirla se ve cómo se compone el precio, con cada costo como barra contra el precio de venta, y **Probar otro precio**: calcula al instante margen y ganancia con otro precio (o el sugerido, −5 %, +5 %, +10 %) sin guardar nada.
+
+**Copiar.** Copia los MLA, los MLA con su precio sugerido o una tabla para planilla, de todas las filas del filtro actual (hasta 5.000). El resultado completo se descarga en Excel. Cuando un proceso termina, el panel lo avisa aunque estés en otra sección (lo revisa cada 30 segundos).
 
 Cada usuario ve sus propios procesos; un administrador del panel ve los de todos.
 

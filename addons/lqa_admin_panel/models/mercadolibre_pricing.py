@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -17,6 +18,41 @@ from odoo.exceptions import AccessError, UserError
 from odoo.modules.registry import Registry
 
 from .http_errors import http_timeout
+
+# Por que price-api no pudo calcular un item (campo unresolvedReasons, lista).
+# Puede traer mas de un motivo; un motivo nuevo se muestra como "otro dato".
+UNRESOLVED_REASONS = {
+    "product_not_found": "El SKU no está en madre",
+    "category_taxes_not_found": "La categoría no tiene impuestos cargados en madre",
+    "commission_unavailable": "MercadoLibre no informó la comisión",
+    "category_not_found": "El SKU no tiene categoría de MercadoLibre en madre",
+}
+UNRESOLVED_GENERIC = (
+    "A la API de pricing le faltó un dato: el SKU en madre, los impuestos de "
+    "la categoría o la comisión de MercadoLibre."
+)
+
+
+def _unresolved_reasons(response):
+    reasons = (response or {}).get("unresolvedReasons")
+    if not isinstance(reasons, list):
+        return []
+    return [str(reason) for reason in reasons if reason]
+
+
+def _unresolved_text(reasons):
+    if not reasons:
+        return UNRESOLVED_GENERIC
+    return ". ".join(
+        UNRESOLVED_REASONS.get(reason, "Faltó otro dato (%s)" % reason)
+        for reason in reasons
+    ) + "."
+
+
+# Variables del calculo de price-api (dolar, comisiones, costos fijos). Cambian
+# pocas veces por dia: se guardan unos minutos por proceso de Odoo.
+_VARIABLES_CACHE = {}
+_VARIABLES_TTL_SECONDS = 300
 
 
 class LqaMercadolibrePricingJob(models.Model):
@@ -200,13 +236,14 @@ class LqaMercadolibrePricingItem(models.Model):
     suggested_price = fields.Float(readonly=True)
     seller_net_price = fields.Float(readonly=True)
     no_cost = fields.Boolean(readonly=True, index=True)
+    # price-api responde en cero y con unresolved=true cuando le falta un dato
+    # (el SKU en madre, los impuestos de la categoria o la comision de
+    # MercadoLibre): no es "sin costo", es "no se pudo calcular".
+    unresolved = fields.Boolean(readonly=True, index=True)
 
     def to_panel_dict(self):
         self.ensure_one()
         response = self._json_loads(self.response_json)
-        resultados = response.get("resultados") or {}
-        precio = response.get("precio") or {}
-        prices = response.get("prices") or {}
         return {
             "id": self.id,
             "state": self.state,
@@ -220,21 +257,27 @@ class LqaMercadolibrePricingItem(models.Model):
                 if self.has_meli_contribution
                 else False
             ),
+            **self._result_panel_values(response, self.state == "done"),
+            "marginValue": self.margin_percent if self.state == "done" else None,
+            "noCost": bool(self.no_cost) and not self.unresolved,
+            "unresolved": bool(self.unresolved or response.get("unresolved")),
+            "unresolvedReasons": _unresolved_reasons(response),
+            "errorMessage": self.error_message or "",
+        }
+
+    @api.model
+    def _result_panel_values(self, response, done=True):
+        resultados = response.get("resultados") or {}
+        precio = response.get("precio") or {}
+        prices = response.get("prices") or {}
+        return {
             "sellerNetPrice": prices.get("sellerNetPrice"),
             "totalCosts": resultados.get("totalCosts"),
             "operatingProfit": resultados.get("operatingProfit"),
             "operatingProfitPercent": resultados.get("operatingProfitPercent"),
             "suggestedPrice": precio.get("suggestedPrice"),
             "discount": precio.get("discount"),
-            "marginValue": self.margin_percent if self.state == "done" else None,
-            # La API responde todo en cero cuando no tiene el costo del SKU:
-            # no es "Listo", es "sin costo".
-            "noCost": bool(self.no_cost),
-            # price-api marca asi lo que no pudo calcular (hoy: cuando no
-            # consigue la comision de MercadoLibre de la publicacion).
-            "unresolved": bool(response.get("unresolved")),
-            "breakdown": self._breakdown(response) if self.state == "done" else None,
-            "errorMessage": self.error_message or "",
+            "breakdown": self._breakdown(response) if done else None,
         }
 
     def _breakdown(self, response):
@@ -312,7 +355,20 @@ class LqaMercadolibrePricingService(models.AbstractModel):
     # tab, coma, punto y coma o barra): asi los numeros de un link pegado no se
     # toman como precio.
     PRICE_PATTERN = re.compile(r"^[\s,;|]+\$?\s*(\d[\d.,]*)\s*$")
-    RESULT_FILTERS = ("all", "profit", "loss", "nocost", "failed", "pending")
+    RESULT_FILTERS = (
+        "all",
+        "profit",
+        "healthy",
+        "thin",
+        "loss",
+        "unresolved",
+        "nocost",
+        "failed",
+        "pending",
+    )
+    # Desde este margen (%) una publicacion se considera sana.
+    HEALTHY_MARGIN = 15
+    MAX_CLIPBOARD_ROWS = 5000
     CSV_OUTPUT_COLUMNS = (
         ("mla", "input.mla"),
         ("sku", "input.sku"),
@@ -1120,12 +1176,7 @@ class LqaMercadolibrePricingService(models.AbstractModel):
         search = self._clean(search)
         if search:
             domain += ["|", ("mla", "ilike", search), ("sku", "ilike", search)]
-        order = {
-            "margin_asc": "state desc, margin_percent asc, id asc",
-            "margin_desc": "margin_percent desc, id asc",
-            "profit_desc": "operating_profit desc, id asc",
-            "profit_asc": "operating_profit asc, id asc",
-        }.get(sort, "sequence asc, id asc")
+        order = self._line_order(sort)
         total = line_model.search_count(domain)
         lines = line_model.search(domain, order=order, limit=limit, offset=offset)
         data = self._job_to_dict(job)
@@ -1143,21 +1194,33 @@ class LqaMercadolibrePricingService(models.AbstractModel):
         return data
 
     @api.model
-    def retry_job(self, job_id):
+    def retry_job(self, job_id, include_unresolved=False):
         self._check_access()
         job = self._get_job(job_id).sudo()
         if job.state in {"pending", "processing"}:
             raise UserError(_("El job todavía se está procesando."))
-        failed = job.line_ids.filtered(lambda line: line.state == "failed")
+        self._backfill_results(job)
+        failed = job.line_ids.filtered(
+            lambda line: line.state == "failed"
+            or (include_unresolved and line.state == "done" and line.unresolved)
+        )
         if not failed:
-            raise UserError(_("Este job no tiene filas con error."))
-        # Solo vuelven a la cola las filas con error; las listas se conservan.
-        # Las cargadas por MLA que no se pudieron completar se vuelven a buscar.
+            raise UserError(_("Este job no tiene filas para reintentar."))
+        # Solo vuelven a la cola las filas con error (y, si se pide, las que
+        # price-api no pudo calcular); las listas se conservan. Las cargadas
+        # por MLA que no se pudieron completar se vuelven a buscar.
         failed.write(
             {
                 "state": "pending",
                 "response_json": False,
                 "error_message": False,
+                "total_costs": 0,
+                "operating_profit": 0,
+                "margin_percent": 0,
+                "suggested_price": 0,
+                "seller_net_price": 0,
+                "no_cost": False,
+                "unresolved": False,
             }
         )
         job.write(
@@ -1172,6 +1235,133 @@ class LqaMercadolibrePricingService(models.AbstractModel):
         )
         self._spawn_job_worker(job)
         return self._job_to_dict(job)
+
+    @api.model
+    def simulate_line(self, line_id, sale_price, contribution=None):
+        """Recalcula una fila con otro precio, sin guardar nada."""
+        self._check_access()
+        line = self.env["lqa.mercadolibre.pricing.item"].sudo().browse(
+            self._as_int(line_id, 0)
+        ).exists()
+        if not line:
+            raise UserError(_("La fila ya no existe."))
+        self._get_job(line.job_id.id)
+        price = self._as_float(sale_price, 0) or 0
+        if price <= 0:
+            raise UserError(_("Escribí un precio mayor a cero."))
+        payload = self._json_loads(line.input_payload_json)
+        payload.pop("needsLookup", None)
+        payload.update(
+            {
+                "mla": line.mla,
+                "sku": line.sku,
+                "categoryId": line.category_id,
+                "publicationType": line.publication_type,
+                "salePrice": price,
+            }
+        )
+        missing = [key for key in self.REQUIRED_FIELDS if payload.get(key) in (None, "")]
+        if missing:
+            raise UserError(_("A esta fila le faltan datos para simular."))
+        contribution = self._as_float(contribution, None)
+        if contribution is not None:
+            if not 0 <= contribution <= 100:
+                raise UserError(_("El aporte de MercadoLibre va de 0 a 100."))
+            payload["meliContributionPercentage"] = contribution
+        endpoint, api_key, timeout = self._pricing_config()
+        try:
+            response = self.env["lqa.api.client"].request_absolute_json(
+                "POST",
+                endpoint,
+                payload=[payload],
+                params={"page": 1, "perPage": 1},
+                headers={"x-api-key": api_key},
+                timeout=min(timeout, 60),
+            )
+        except Exception as error:
+            raise UserError(_("La API de pricing no respondió: %s") % error) from error
+        items = (response or {}).get("items") or []
+        item = items[0] if items and isinstance(items[0], dict) else {}
+        if not item:
+            raise UserError(_("La API de pricing no devolvió resultado."))
+        values = self._result_values(item)
+        return {
+            "lineId": line.id,
+            "salePrice": price,
+            **self.env["lqa.mercadolibre.pricing.item"]._result_panel_values(item),
+            "marginValue": values["margin_percent"],
+            "noCost": values["no_cost"],
+            "unresolved": values["unresolved"],
+            "unresolvedReasons": _unresolved_reasons(item),
+        }
+
+    @api.model
+    def get_pricing_variables(self, force=False):
+        """Valores generales que price-api usa hoy para calcular."""
+        self._check_access()
+        endpoint, api_key, timeout = self._pricing_config()
+        # El endpoint configurado es el del calculo (.../internal/getProfit/...);
+        # las variables cuelgan de la misma base.
+        base = endpoint.split("/internal/", 1)[0].rstrip("/")
+        url = f"{base}/internal/pricing/variables"
+        cached = _VARIABLES_CACHE.get(url)
+        now = time.time()
+        if cached and not force and now - cached["at"] < _VARIABLES_TTL_SECONDS:
+            return cached["value"]
+        try:
+            data = self.env["lqa.api.client"].request_absolute_json(
+                "GET",
+                url,
+                headers={"x-api-key": api_key},
+                timeout=min(timeout, 20),
+            )
+        except UserError as error:
+            return {"ok": False, "error": str(error.args[0] if error.args else error)}
+        if not isinstance(data, dict) or not isinstance(data.get("dolar"), dict):
+            return {"ok": False, "error": _("price-api respondió algo inesperado.")}
+        value = {
+            "ok": True,
+            "variables": data,
+            "fetchedAt": fields.Datetime.to_string(fields.Datetime.now()),
+        }
+        _VARIABLES_CACHE[url] = {"at": now, "value": value}
+        return value
+
+    @api.model
+    def get_job_rows(self, job_id, result_filter="all", search="", sort=""):
+        """MLA, SKU y precios de todas las filas del filtro, para copiar."""
+        self._check_access()
+        job = self._get_job(job_id)
+        line_model = self.env["lqa.mercadolibre.pricing.item"].sudo()
+        domain = [("job_id", "=", job.id)] + self._result_filter_domain(result_filter)
+        search = self._clean(search)
+        if search:
+            domain += ["|", ("mla", "ilike", search), ("sku", "ilike", search)]
+        lines = line_model.search(
+            domain,
+            order=self._line_order(sort),
+            limit=self.MAX_CLIPBOARD_ROWS,
+        )
+        return [
+            {
+                "mla": line.mla or "",
+                "sku": line.sku or "",
+                "salePrice": line.sale_price,
+                "suggestedPrice": line.suggested_price
+                if line.state == "done" and not line.no_cost and not line.unresolved
+                else None,
+            }
+            for line in lines
+        ]
+
+    def _line_order(self, sort):
+        return {
+            "margin_asc": "state desc, margin_percent asc, id asc",
+            "margin_desc": "margin_percent desc, id asc",
+            "profit_desc": "operating_profit desc, id asc",
+            "profit_asc": "operating_profit asc, id asc",
+            "price_desc": "sale_price desc, id asc",
+        }.get(sort, "sequence asc, id asc")
 
     @api.model
     def process_job(self, job_id):
@@ -1441,13 +1631,15 @@ class LqaMercadolibrePricingService(models.AbstractModel):
             str(results.get("operatingProfitPercent") or "").replace("%", "").strip(),
             0,
         ) or 0
+        unresolved = bool(item.get("unresolved"))
         return {
             "total_costs": total_costs,
             "operating_profit": self._as_float(results.get("operatingProfit"), 0) or 0,
             "margin_percent": margin,
             "suggested_price": self._as_float(precio.get("suggestedPrice"), 0) or 0,
             "seller_net_price": net,
-            "no_cost": not total_costs and not net,
+            "no_cost": not unresolved and not total_costs and not net,
+            "unresolved": unresolved,
         }
 
     def _backfill_results(self, job):
@@ -1463,6 +1655,20 @@ class LqaMercadolibrePricingService(models.AbstractModel):
         )
         for line in lines:
             line.write(self._result_values(self._json_loads(line.response_json)))
+        # Antes de la columna unresolved, lo que no se pudo calcular quedaba
+        # como "sin costo".
+        lines = self.env["lqa.mercadolibre.pricing.item"].sudo().search(
+            [
+                ("job_id", "=", job.id),
+                ("state", "=", "done"),
+                ("no_cost", "=", True),
+                ("unresolved", "=", False),
+                ("response_json", "ilike", '"unresolved"'),
+            ]
+        )
+        for line in lines:
+            if self._json_loads(line.response_json).get("unresolved"):
+                line.write({"no_cost": False, "unresolved": True})
 
     def _finish_job(self, job):
         success_count = len(job.line_ids.filtered(lambda line: line.state == "done"))
@@ -1636,14 +1842,21 @@ class LqaMercadolibrePricingService(models.AbstractModel):
     def _result_row_source(self, line):
         input_payload = self._json_loads(line.input_payload_json)
         response = self._json_loads(line.response_json)
+        state = {
+            "pending": "En cola",
+            "done": "Listo",
+            "failed": "Error",
+        }.get(line.state, line.state)
+        error = line.error_message or ""
+        if line.state == "done" and (line.unresolved or response.get("unresolved")):
+            state = "No calculado"
+            error = _unresolved_text(_unresolved_reasons(response))
+        elif line.state == "done" and line.no_cost:
+            state = "Sin costo"
         return {
             "input": input_payload,
-            "state": {
-                "pending": "En cola",
-                "done": "Listo",
-                "failed": "Error",
-            }.get(line.state, line.state),
-            "error": line.error_message or "",
+            "state": state,
+            "error": error,
             **response,
         }
 
@@ -1829,30 +2042,89 @@ class LqaMercadolibrePricingService(models.AbstractModel):
             raise AccessError(_("No tenés permisos para ver este proceso."))
         return import_job
 
+    def _priced_domain(self):
+        return [
+            ("state", "=", "done"),
+            ("no_cost", "=", False),
+            ("unresolved", "=", False),
+        ]
+
     def _result_filter_domain(self, result_filter):
-        priced = [("state", "=", "done"), ("no_cost", "=", False)]
+        priced = self._priced_domain()
         return {
             "profit": priced + [("operating_profit", ">", 0)],
+            "healthy": priced
+            + [
+                ("operating_profit", ">", 0),
+                ("margin_percent", ">=", self.HEALTHY_MARGIN),
+            ],
+            "thin": priced
+            + [
+                ("operating_profit", ">", 0),
+                ("margin_percent", "<", self.HEALTHY_MARGIN),
+            ],
             "loss": priced + [("operating_profit", "<=", 0)],
+            "unresolved": [("state", "=", "done"), ("unresolved", "=", True)],
             "nocost": [("state", "=", "done"), ("no_cost", "=", True)],
             "failed": [("state", "=", "failed")],
             "pending": [("state", "=", "pending")],
         }.get(result_filter, [])
+
+    def _unresolved_reason_counts(self, line_model, base, total):
+        """Cuantas no calculadas hay por cada motivo de price-api."""
+        if not total:
+            return {}
+        domain = base + self._result_filter_domain("unresolved")
+        result = {}
+        for reason in UNRESOLVED_REASONS:
+            count = line_model.search_count(
+                domain + [("response_json", "ilike", '"%s"' % reason)]
+            )
+            if count:
+                result[reason] = count
+        with_reasons = line_model.search_count(
+            domain + [("response_json", "ilike", '"unresolvedReasons"')]
+        )
+        # Filas calculadas antes de que price-api mandara el motivo.
+        if total - with_reasons:
+            result["unknown"] = total - with_reasons
+        return result
 
     def _job_summary(self, line_model, base):
         counts = {
             key: line_model.search_count(base + self._result_filter_domain(key))
             for key in self.RESULT_FILTERS
         }
-        priced = line_model.search(
-            base + [("state", "=", "done"), ("no_cost", "=", False)]
-        )
+        priced = line_model.search(base + self._priced_domain())
         margins = priced.mapped("margin_percent")
+        total_profit = sum(priced.mapped("operating_profit"))
+        total_sales = sum(priced.mapped("sale_price"))
+        # Cuanto falta (o sobra) para llegar al precio sugerido.
+        raise_lines = priced.filtered(
+            lambda line: line.suggested_price
+            and line.suggested_price > line.sale_price * 1.005
+        )
+        lower_lines = priced.filtered(
+            lambda line: line.suggested_price
+            and line.suggested_price < line.sale_price * 0.995
+        )
         return {
             "counts": counts,
+            "unresolvedReasons": self._unresolved_reason_counts(
+                line_model, base, counts.get("unresolved") or 0
+            ),
             "avgMargin": round(sum(margins) / len(margins), 2) if margins else None,
-            "totalProfit": round(sum(priced.mapped("operating_profit")), 2),
-            "totalSales": round(sum(priced.mapped("sale_price")), 2),
+            # Margen sobre la facturacion: pesa mas lo que mas vende.
+            "weightedMargin": (
+                round(total_profit / total_sales * 100, 2) if total_sales else None
+            ),
+            "totalProfit": round(total_profit, 2),
+            "totalSales": round(total_sales, 2),
+            "healthyMargin": self.HEALTHY_MARGIN,
+            "toRaise": len(raise_lines),
+            "toLower": len(lower_lines),
+            "bestMargin": round(max(margins), 2) if margins else None,
+            "worstMargin": round(min(margins), 2) if margins else None,
         }
 
     def _job_to_dict(self, job, include_lines=False):

@@ -4,112 +4,181 @@
         <div class="o_lqa_prc">
             <div class="o_lqa_prc__inner">
 
-                <header class="o_lqa_prc__header">
-                    <div class="o_lqa_prc__title">
-                        <img src="/lqa_admin_panel/static/src/img/mercadolibre-logo.png?v=2" alt="Mercado Libre"/>
-                        <div>
-                            <p>MercadoLibre · Pricing</p>
-                            <h1>Rentabilidad y precio sugerido</h1>
+                <!-- Encabezado -->
+                <header class="o_lqa_prc__hero">
+                    <div class="o_lqa_prc__herotext">
+                        <div class="o_lqa_prc__eyebrow">
+                            <img src="/lqa_admin_panel/static/src/img/mercadolibre-logo.png?v=2" alt="Mercado Libre"/>
+                            <span>MercadoLibre · Pricing</span>
                         </div>
+                        <h1>Rentabilidad y precio sugerido</h1>
+                        <p>Cuánto deja cada publicación, qué la come y a qué precio conviene venderla.</p>
                     </div>
-                    <span t-if="hasActiveWork" class="o_lqa_prc__live">
-                        <i class="o_lqa_prc__spinner"/> Procesando
-                    </span>
+                    <div class="o_lqa_prc__herostats">
+                        <div t-if="hasActiveWork" class="o_lqa_prc__live">
+                            <i class="o_lqa_prc__pulse"/> Procesando
+                        </div>
+                        <t t-set="vars" t-value="variables"/>
+                        <t t-if="vars">
+                            <div t-att-class="'o_lqa_prc__herostat' + (vars.dolar.stale ? ' is-stale' : '')">
+                                <b><t t-esc="formatCurrency(vars.dolar.tcTlq)"/></b>
+                                <span>
+                                    Dólar TLQ
+                                    <t t-if="vars.dolar.stale">· vencido</t>
+                                    <t t-else="">· <t t-esc="isoRelative(vars.dolar.updatedAt)"/></t>
+                                </span>
+                            </div>
+                            <div class="o_lqa_prc__herostat">
+                                <b t-esc="formatPercent(vars.pricing.targetOperatingProfitPercent)"/>
+                                <span>Ganancia objetivo</span>
+                            </div>
+                        </t>
+                        <div t-elif="state.variablesError" class="o_lqa_prc__herostat is-off" t-att-title="state.variablesError">
+                            <b>—</b>
+                            <span>Variables no disponibles</span>
+                        </div>
+                        <button
+                            type="button"
+                            t-att-class="'o_lqa_prc__varsbtn' + (state.variablesOpen ? ' is-on' : '')"
+                            t-att-aria-expanded="state.variablesOpen ? 'true' : 'false'"
+                            t-on-click="toggleVariables"
+                        >
+                            <i t-if="state.loadingVariables" class="o_lqa_prc__spinner"/>
+                            <i t-else="" class="fa fa-sliders"/>
+                            <span>Variables del cálculo</span>
+                            <i t-att-class="'fa ' + (state.variablesOpen ? 'fa-angle-up' : 'fa-angle-down')"/>
+                        </button>
+                    </div>
+                    <div t-if="state.variablesOpen" class="o_lqa_prc__vars">
+                        <div t-if="!vars" class="o_lqa_prc__varsempty">
+                            <t t-if="state.loadingVariables"><i class="o_lqa_prc__spinner"/> Consultando price-api…</t>
+                            <t t-else="">
+                                <i class="fa fa-plug"/>
+                                <span>No se pudieron traer las variables: <t t-esc="state.variablesError"/></span>
+                                <button type="button" class="o_lqa_prc__btn is-sm is-glass" t-on-click="() => this.loadVariables(true)">Reintentar</button>
+                            </t>
+                        </div>
+                        <t t-else="">
+                            <div t-if="vars.dolar.stale" class="o_lqa_prc__varswarn">
+                                <i class="fa fa-exclamation-triangle"/>
+                                La cotización venció y price-api la sigue usando porque CriptoYa no responde. Los precios pueden estar desactualizados.
+                            </div>
+                            <div class="o_lqa_prc__varsgrid">
+                                <t t-foreach="variableGroups" t-as="group" t-key="group.title">
+                                    <section t-att-class="'o_lqa_prc__vargroup' + (group.wide ? ' is-wide' : '')">
+                                        <h3><i t-att-class="'fa ' + group.icon"/> <t t-esc="group.title"/></h3>
+                                        <t t-foreach="group.rows" t-as="row" t-key="row.label">
+                                            <div class="o_lqa_prc__var">
+                                                <span t-esc="row.label"/>
+                                                <b t-esc="row.value"/>
+                                                <small t-if="row.hint" t-esc="row.hint"/>
+                                            </div>
+                                        </t>
+                                    </section>
+                                </t>
+                            </div>
+                            <p class="o_lqa_prc__varsfoot">
+                                <span>La comisión de Mercado Libre, los impuestos de la categoría, el precio en Amazon y el peso dependen de cada producto: están en el detalle de cada fila.</span>
+                                <button type="button" class="o_lqa_prc__varsrefresh" t-on-click="() => this.loadVariables(true)" t-att-disabled="state.loadingVariables">
+                                    <i class="fa fa-refresh"/> Consultado <t t-esc="relativeTime(state.variablesFetchedAt)"/>
+                                </button>
+                            </p>
+                        </t>
+                    </div>
                 </header>
 
                 <!-- Nuevo pricing -->
-                <section class="o_lqa_prc__card o_lqa_prc__new">
+                <section class="o_lqa_prc__card o_lqa_prc__composer">
                     <nav class="o_lqa_prc__tabs" role="tablist">
-                        <button type="button" t-att-class="state.tab === 'mla' ? 'is-on' : ''" t-on-click="() => this.setTab('mla')">
-                            <i class="fa fa-keyboard-o"/> Por MLA
-                        </button>
-                        <button type="button" t-att-class="state.tab === 'csv' ? 'is-on' : ''" t-on-click="() => this.setTab('csv')">
-                            <i class="fa fa-file-text-o"/> Archivo CSV
-                        </button>
-                        <button type="button" t-att-class="state.tab === 'folder' ? 'is-on' : ''" t-on-click="() => this.setTab('folder')">
-                            <i class="fa fa-folder-o"/> Carpeta de Selecciones
-                            <i t-if="isFolderImportRunning" class="o_lqa_prc__spinner"/>
-                        </button>
-                        <button type="button" t-att-class="state.tab === 'advanced' ? 'is-on' : ''" t-on-click="() => this.setTab('advanced')">
-                            <i class="fa fa-code"/> Avanzado
-                        </button>
+                        <t t-foreach="tabs" t-as="tab" t-key="tab.id">
+                            <button
+                                type="button"
+                                role="tab"
+                                t-att-aria-selected="state.tab === tab.id ? 'true' : 'false'"
+                                t-att-class="state.tab === tab.id ? 'is-on' : ''"
+                                t-on-click="() => this.setTab(tab.id)"
+                            >
+                                <i t-att-class="'fa ' + tab.icon"/>
+                                <span t-esc="tab.label"/>
+                                <i t-if="tab.id === 'folder' and isFolderImportRunning" class="o_lqa_prc__spinner"/>
+                            </button>
+                        </t>
                     </nav>
 
                     <div t-if="state.tab === 'mla'" class="o_lqa_prc__pane is-mla">
                         <div class="o_lqa_prc__mlainput">
-                            <label for="lqa-prc-mlas">MLAs a calcular</label>
-                            <textarea
-                                id="lqa-prc-mlas"
-                                rows="7"
-                                placeholder="MLA2228742950&#10;MLA3094930740  731399&#10;3094930741&#10;https://articulo.mercadolibre.com.ar/MLA-4202318186-…"
-                                t-model="state.mlaText"
-                                t-att-disabled="state.creatingMla"
-                            />
-                            <div class="o_lqa_prc__detect">
-                                <span t-if="mlaPreview.count" class="is-ok">
-                                    <i class="fa fa-check-circle"/>
-                                    <b t-esc="formatNumber(mlaPreview.count)"/> MLA<t t-if="mlaPreview.count !== 1">s</t>
-                                    <t t-if="mlaPreview.withPrice"> · <t t-esc="mlaPreview.withPrice"/> con precio a simular</t>
-                                </span>
-                                <span t-else="">Uno por línea. Sirve el MLA, el número solo o el link de la publicación.</span>
-                                <span t-if="mlaPreview.ignored.length" class="is-warn" t-att-title="mlaPreview.ignored.join('\n')">
-                                    <i class="fa fa-exclamation-triangle"/>
-                                    <t t-esc="mlaPreview.ignored.length"/> línea<t t-if="mlaPreview.ignored.length !== 1">s</t> sin MLA
-                                </span>
+                            <div t-att-class="'o_lqa_prc__paste' + (mlaPreview.count ? ' has-value' : '')">
+                                <textarea
+                                    id="lqa-prc-mlas"
+                                    rows="6"
+                                    aria-label="MLAs a calcular"
+                                    placeholder="Pegá MLAs, uno por línea&#10;MLA2228742950&#10;MLA3094930740  731399   ← con otro precio para simular&#10;https://articulo.mercadolibre.com.ar/MLA-4202318186-…"
+                                    t-model="state.mlaText"
+                                    t-att-disabled="state.creatingMla"
+                                    t-on-keydown="onMlaKeydown"
+                                />
+                                <div class="o_lqa_prc__detect">
+                                    <span t-if="mlaPreview.count" class="o_lqa_prc__tag is-ok">
+                                        <i class="fa fa-check"/>
+                                        <b t-esc="formatNumber(mlaPreview.count)"/> MLA<t t-if="mlaPreview.count !== 1">s</t>
+                                    </span>
+                                    <span t-if="mlaPreview.withPrice" class="o_lqa_prc__tag is-sim">
+                                        <i class="fa fa-flask"/>
+                                        <t t-esc="mlaPreview.withPrice"/> con precio a simular
+                                    </span>
+                                    <span t-if="mlaPreview.ignored.length" class="o_lqa_prc__tag is-warn" t-att-title="mlaPreview.ignored.join('\n')">
+                                        <i class="fa fa-exclamation"/>
+                                        <t t-esc="mlaPreview.ignored.length"/> línea<t t-if="mlaPreview.ignored.length !== 1">s</t> sin MLA
+                                    </span>
+                                    <span t-if="!mlaPreview.count" class="o_lqa_prc__muted">Sirve el MLA, el número solo o el link de la publicación.</span>
+                                    <span t-else="" class="o_lqa_prc__kbd"><kbd>⌘</kbd><kbd>Enter</kbd> para calcular</span>
+                                </div>
                             </div>
                         </div>
                         <aside class="o_lqa_prc__mlaside">
-                            <div class="o_lqa_prc__how">
-                                <strong>Cómo funciona</strong>
-                                <ol>
-                                    <li>Pegá los MLA. Si querés simular otro precio, ponelo al lado: <code>MLA123 731399</code>.</li>
-                                    <li>SKU, tipo de publicación, categoría y precio actual se toman de Catalog Sync.</li>
-                                    <li>Se calcula costo, ganancia, margen y precio sugerido.</li>
-                                </ol>
-                            </div>
                             <label class="o_lqa_prc__field">
-                                <span>Aporte de MercadoLibre <small>(%, opcional)</small></span>
+                                <span>Aporte de MercadoLibre <small>%, opcional</small></span>
                                 <input type="number" min="0" max="100" step="0.1" placeholder="Ej.: 2,4" t-model="state.mlaContribution"/>
                             </label>
                             <label class="o_lqa_prc__field">
-                                <span>Nombre <small>(opcional)</small></span>
+                                <span>Nombre <small>opcional</small></span>
                                 <input type="text" placeholder="Ej.: Black Friday celulares" t-model="state.mlaName"/>
                             </label>
                             <button
                                 type="button"
-                                class="o_lqa_prc__btn is-primary is-block"
+                                class="o_lqa_prc__btn is-primary is-block is-lg"
                                 t-att-disabled="state.creatingMla or !mlaPreview.count"
                                 t-on-click="submitMla"
                             >
                                 <i t-if="state.creatingMla" class="o_lqa_prc__spinner"/>
-                                <i t-else="" class="fa fa-calculator"/>
+                                <i t-else="" class="fa fa-bolt"/>
                                 <span>
                                     <t t-if="state.creatingMla">Creando…</t>
                                     <t t-elif="mlaPreview.count">Calcular <t t-esc="formatNumber(mlaPreview.count)"/> MLA<t t-if="mlaPreview.count !== 1">s</t></t>
                                     <t t-else="">Calcular pricing</t>
                                 </span>
                             </button>
+                            <p class="o_lqa_prc__fine">SKU, tipo, categoría y precio actual salen de Catalog Sync.</p>
                         </aside>
                     </div>
 
                     <div t-elif="state.tab === 'csv'" class="o_lqa_prc__pane">
-                        <p class="o_lqa_prc__hint">
-                            Hasta 5.000 filas. Columnas: <code>mla, sku, tipo_publicacion, precio, categoria</code> y, opcional, <code>meliContributionPercentage</code>.
-                        </p>
-                        <div class="o_lqa_prc__drop">
-                            <i class="fa fa-file-text-o"/>
-                            <div>
+                        <label t-att-class="'o_lqa_prc__drop' + (state.csvName ? ' has-file' : '') + (state.dragging ? ' is-drag' : '')"
+                            t-on-dragover.prevent="onCsvDragOver"
+                            t-on-dragleave="onCsvDragLeave"
+                            t-on-drop.prevent="onCsvDrop"
+                        >
+                            <span class="o_lqa_prc__dropicon"><i t-att-class="'fa ' + (state.csvName ? 'fa-file-text' : 'fa-cloud-upload')"/></span>
+                            <span class="o_lqa_prc__droptext">
                                 <strong t-if="state.csvName" t-esc="state.csvName"/>
-                                <strong t-else="">Elegí un archivo CSV</strong>
-                                <small t-if="!state.csvName">Si tenés solo MLAs, usá la pestaña "Por MLA".</small>
-                            </div>
-                            <label class="o_lqa_prc__btn is-ghost">
-                                <i class="fa fa-upload"/>
-                                <span>Elegir archivo</span>
-                                <input type="file" accept=".csv,text/csv,text/plain" t-on-change="onCsvSelected"/>
-                            </label>
-                            <button t-if="state.csvName" type="button" class="o_lqa_prc__iconbtn" t-on-click="clearCsv" title="Quitar">
-                                <i class="fa fa-times"/>
+                                <strong t-else="">Soltá un CSV acá o tocá para elegirlo</strong>
+                                <small>Hasta 5.000 filas. Columnas: <code>mla, sku, tipo_publicacion, precio, categoria</code> y, opcional, <code>meliContributionPercentage</code>.</small>
+                            </span>
+                            <input type="file" accept=".csv,text/csv,text/plain" t-on-change="onCsvSelected"/>
+                        </label>
+                        <div class="o_lqa_prc__row is-end">
+                            <button t-if="state.csvName" type="button" class="o_lqa_prc__btn is-ghost" t-on-click="clearCsv">
+                                <i class="fa fa-times"/> <span>Quitar</span>
                             </button>
                             <button
                                 type="button"
@@ -118,6 +187,7 @@
                                 t-on-click="submitCsv"
                             >
                                 <i t-if="state.creatingCsv" class="o_lqa_prc__spinner"/>
+                                <i t-else="" class="fa fa-bolt"/>
                                 <span>Calcular</span>
                             </button>
                         </div>
@@ -126,7 +196,7 @@
                     <div t-elif="state.tab === 'folder'" class="o_lqa_prc__pane">
                         <p class="o_lqa_prc__hint">Calcula todas las publicaciones de una carpeta de Selecciones y arma un único Excel.</p>
                         <div class="o_lqa_prc__row">
-                            <select t-model="state.selectedFolderId" class="o_lqa_prc__select">
+                            <select t-model="state.selectedFolderId" class="o_lqa_prc__select is-grow">
                                 <option value="">Elegir carpeta</option>
                                 <t t-foreach="state.selectionFolders" t-as="folder" t-key="folder.id">
                                     <option t-att-value="folder.id">
@@ -141,6 +211,7 @@
                                 t-on-click="startFolderImport"
                             >
                                 <i t-if="state.startingFolderImport" class="o_lqa_prc__spinner"/>
+                                <i t-else="" class="fa fa-bolt"/>
                                 <span>Procesar carpeta</span>
                             </button>
                         </div>
@@ -211,6 +282,7 @@
                                 t-on-click="submitManual"
                             >
                                 <i t-if="state.creatingManual" class="o_lqa_prc__spinner"/>
+                                <i t-else="" class="fa fa-bolt"/>
                                 <span>Calcular</span>
                             </button>
                         </div>
@@ -222,11 +294,15 @@
                     <aside class="o_lqa_prc__card o_lqa_prc__jobs">
                         <header>
                             <strong>Procesos</strong>
-                            <button type="button" class="o_lqa_prc__iconbtn" t-on-click="() => this.loadJobs()" title="Actualizar">
+                            <button type="button" class="o_lqa_prc__iconbtn" t-on-click="() => this.loadJobs()" title="Actualizar" aria-label="Actualizar">
                                 <i t-if="state.loadingJobs" class="o_lqa_prc__spinner"/>
                                 <i t-else="" class="fa fa-refresh"/>
                             </button>
                         </header>
+                        <label t-if="state.jobs.length > 4" class="o_lqa_prc__search is-jobs">
+                            <i class="fa fa-search"/>
+                            <input type="search" placeholder="Buscar proceso" t-model="state.jobSearch"/>
+                        </label>
                         <div t-if="state.loadingJobs and !state.jobs.length" class="o_lqa_prc__joblist">
                             <t t-foreach="[1, 2, 3]" t-as="n" t-key="n">
                                 <div class="o_lqa_prc__jobskeleton"><i class="o_lqa_prc__shimmer"/><i class="o_lqa_prc__shimmer is-sm"/></div>
@@ -237,27 +313,28 @@
                             <span>Todavía no hay procesos. Empezá pegando MLAs arriba.</span>
                         </div>
                         <div t-else="" class="o_lqa_prc__joblist">
-                            <t t-foreach="state.jobs" t-as="job" t-key="job.id">
+                            <t t-foreach="filteredJobs" t-as="job" t-key="job.id">
                                 <button
                                     type="button"
                                     t-att-class="'o_lqa_prc__job' + (isSelectedJob(job) ? ' is-on' : '')"
                                     t-on-click="() => this.selectJob(job)"
                                 >
-                                    <div class="o_lqa_prc__jobtop">
-                                        <strong t-esc="job.name"/>
-                                        <span t-att-class="'o_lqa_prc__state is-' + job.state">
-                                            <i t-if="isJobActive(job)" class="o_lqa_prc__spinner"/>
-                                            <t t-esc="stateLabel(job.state)"/>
+                                    <span t-att-class="'o_lqa_prc__jobdot is-' + job.state"/>
+                                    <span class="o_lqa_prc__jobbody">
+                                        <span class="o_lqa_prc__jobtop">
+                                            <strong t-esc="job.name"/>
+                                            <span t-if="isJobActive(job)" class="o_lqa_prc__jobpct" t-esc="jobListProgress(job) + '%'"/>
                                         </span>
-                                    </div>
-                                    <small>
-                                        <span class="o_lqa_prc__source" t-esc="sourceLabel(job.sourceType)"/>
-                                        <t t-esc="formatNumber(job.inputCount)"/> filas · <t t-esc="relativeTime(job.createdAt)"/>
-                                        <t t-if="job.failedCount and !isJobActive(job)"> · <b class="is-danger"><t t-esc="formatNumber(job.failedCount)"/> con error</b></t>
-                                    </small>
-                                    <div t-if="isJobActive(job)" class="o_lqa_prc__bar is-thin"><span t-att-style="'width:' + Math.max(jobListProgress(job), 3) + '%'"/></div>
+                                        <small>
+                                            <span class="o_lqa_prc__source" t-esc="sourceLabel(job.sourceType)"/>
+                                            <t t-esc="formatNumber(job.inputCount)"/> filas · <t t-esc="relativeTime(job.createdAt)"/>
+                                            <t t-if="job.failedCount and !isJobActive(job)"> · <b class="is-danger"><t t-esc="formatNumber(job.failedCount)"/> con error</b></t>
+                                        </small>
+                                        <span t-if="isJobActive(job)" class="o_lqa_prc__bar is-thin"><span t-att-style="'width:' + Math.max(jobListProgress(job), 3) + '%'"/></span>
+                                    </span>
                                 </button>
                             </t>
+                            <p t-if="!filteredJobs.length" class="o_lqa_prc__muted is-pad">Ningún proceso coincide.</p>
                         </div>
                     </aside>
 
@@ -268,6 +345,7 @@
                         </div>
                         <t t-else="">
                             <t t-set="job" t-value="state.selectedJob"/>
+                            <t t-set="summary" t-value="job.summary"/>
                             <header class="o_lqa_prc__detailhead">
                                 <div>
                                     <p>
@@ -278,7 +356,7 @@
                                 </div>
                                 <div class="o_lqa_prc__actions">
                                     <button
-                                        t-if="job.failedCount and !isJobActive(job)"
+                                        t-if="retryableCount(job) and !isJobActive(job)"
                                         type="button"
                                         class="o_lqa_prc__btn is-ghost"
                                         t-att-disabled="isRetrying(job)"
@@ -286,8 +364,35 @@
                                     >
                                         <i t-if="isRetrying(job)" class="o_lqa_prc__spinner"/>
                                         <i t-else="" class="fa fa-refresh"/>
-                                        <span>Reintentar <t t-esc="formatNumber(job.failedCount)"/> con error</span>
+                                        <span>Reintentar <t t-esc="formatNumber(retryableCount(job))"/></span>
                                     </button>
+                                    <div class="o_lqa_prc__menuwrap">
+                                        <button
+                                            type="button"
+                                            class="o_lqa_prc__btn is-ghost"
+                                            t-att-disabled="state.copying or !job.lines or !job.lines.length"
+                                            t-on-click="toggleCopyMenu"
+                                            aria-haspopup="menu"
+                                            t-att-aria-expanded="state.copyMenu ? 'true' : 'false'"
+                                        >
+                                            <i t-if="state.copying" class="o_lqa_prc__spinner"/>
+                                            <i t-else="" class="fa fa-clone"/>
+                                            <span>Copiar</span>
+                                            <i class="fa fa-angle-down"/>
+                                        </button>
+                                        <div t-if="state.copyMenu" class="o_lqa_prc__menu" role="menu">
+                                            <small>Lo que muestra el filtro actual</small>
+                                            <button type="button" role="menuitem" t-on-click="() => this.copyRows('mla')">
+                                                <i class="fa fa-list"/> MLAs
+                                            </button>
+                                            <button type="button" role="menuitem" t-on-click="() => this.copyRows('suggested')">
+                                                <i class="fa fa-tag"/> MLA y precio sugerido
+                                            </button>
+                                            <button type="button" role="menuitem" t-on-click="() => this.copyRows('table')">
+                                                <i class="fa fa-table"/> Tabla para planilla
+                                            </button>
+                                        </div>
+                                    </div>
                                     <button
                                         type="button"
                                         class="o_lqa_prc__btn is-excel"
@@ -311,7 +416,7 @@
                                     </span>
                                     <b t-esc="jobProgress + '%'"/>
                                 </div>
-                                <div class="o_lqa_prc__bar"><span t-att-style="'width:' + Math.max(jobProgress, 2) + '%'"/></div>
+                                <div class="o_lqa_prc__bar is-live"><span t-att-style="'width:' + Math.max(jobProgress, 2) + '%'"/></div>
                             </div>
 
                             <div t-if="job.errorMessage" class="o_lqa_prc__alert">
@@ -319,59 +424,127 @@
                                 <span t-esc="job.errorMessage"/>
                             </div>
 
-                            <div t-if="job.summary" class="o_lqa_prc__kpis">
+                            <div t-if="summary and summary.counts.unresolved and !isJobActive(job)" class="o_lqa_prc__insight">
+                                <span class="o_lqa_prc__insighticon"><i class="fa fa-plug"/></span>
                                 <div>
-                                    <span>Margen promedio</span>
-                                    <strong t-att-class="job.summary.avgMargin === null ? '' : (job.summary.avgMargin > 0 ? 'is-ok' : 'is-danger')" t-esc="formatPercent(job.summary.avgMargin)"/>
+                                    <strong>
+                                        <t t-if="summary.counts.unresolved === summary.counts.all">price-api no pudo calcular ninguna publicación.</t>
+                                        <t t-else=""><t t-esc="formatNumber(summary.counts.unresolved)"/> publicaci<t t-if="summary.counts.unresolved === 1">ón</t><t t-else="">ones</t> no se pudieron calcular.</t>
+                                    </strong>
+                                    <t t-set="reasonRows" t-value="unresolvedReasonRows(summary)"/>
+                                    <span t-if="onlyCommissionMissing(summary)">
+                                        MercadoLibre no informó la comisión de ninguna. Suele ser la conexión entre price-api y MercadoLibre, no los productos: probá de nuevo en un rato.
+                                    </span>
+                                    <span t-elif="!reasonRows.length">A la API de pricing le faltó un dato: el SKU en madre, los impuestos de la categoría o la comisión de MercadoLibre. Suele ser algo pasajero: probá de nuevo.</span>
+                                    <span t-else="">Qué le faltó a price-api:</span>
+                                    <div t-if="reasonRows.length and !onlyCommissionMissing(summary)" class="o_lqa_prc__reasons">
+                                        <t t-foreach="reasonRows" t-as="reason" t-key="reason.code">
+                                            <span class="o_lqa_prc__reason">
+                                                <b t-esc="formatNumber(reason.count)"/>
+                                                <t t-esc="reason.label"/>
+                                            </span>
+                                        </t>
+                                    </div>
                                 </div>
-                                <div>
+                                <button
+                                    type="button"
+                                    class="o_lqa_prc__btn is-primary is-sm"
+                                    t-att-disabled="isRetrying(job)"
+                                    t-on-click="() => this.retryJob(job)"
+                                >
+                                    <i t-if="isRetrying(job)" class="o_lqa_prc__spinner"/>
+                                    <i t-else="" class="fa fa-refresh"/>
+                                    <span>Volver a calcular</span>
+                                </button>
+                            </div>
+
+                            <div t-if="summary" class="o_lqa_prc__kpis">
+                                <div class="o_lqa_prc__kpi is-hero">
                                     <span>Ganancia total</span>
-                                    <strong t-att-class="job.summary.totalProfit >= 0 ? 'is-ok' : 'is-danger'" t-esc="formatCurrency(job.summary.totalProfit)"/>
+                                    <strong t-att-class="!hasPriced(summary) ? 'is-none' : (summary.totalProfit >= 0 ? 'is-ok' : 'is-danger')"
+                                        t-esc="hasPriced(summary) ? formatCurrency(summary.totalProfit) : '—'"/>
+                                    <small t-if="hasPriced(summary)">sobre <t t-esc="formatCurrency(summary.totalSales)"/> de precio de venta</small>
+                                    <small t-else="">Todavía no hay publicaciones calculadas.</small>
                                 </div>
-                                <div>
-                                    <span>Con ganancia</span>
-                                    <strong t-esc="formatNumber(job.summary.counts.profit)"/>
+                                <div class="o_lqa_prc__kpi">
+                                    <span>Margen sobre ventas</span>
+                                    <strong t-att-class="marginClass(summary.weightedMargin)" t-esc="formatPercent(summary.weightedMargin)"/>
+                                    <small t-if="summary.avgMargin !== null">promedio simple <t t-esc="formatPercent(summary.avgMargin)"/></small>
+                                    <small t-else="">sin datos</small>
                                 </div>
-                                <div>
-                                    <span>Con pérdida</span>
-                                    <strong t-att-class="job.summary.counts.loss ? 'is-danger' : ''" t-esc="formatNumber(job.summary.counts.loss)"/>
+                                <div class="o_lqa_prc__kpi">
+                                    <span>Precio sugerido</span>
+                                    <strong t-att-class="!hasPriced(summary) ? 'is-none' : ''">
+                                        <t t-if="hasPriced(summary)">
+                                            <i class="fa fa-arrow-up is-up"/><t t-esc="formatNumber(summary.toRaise)"/>
+                                            <em>·</em>
+                                            <i class="fa fa-arrow-down is-down"/><t t-esc="formatNumber(summary.toLower)"/>
+                                        </t>
+                                        <t t-else="">—</t>
+                                    </strong>
+                                    <small>para subir · con margen para bajar</small>
                                 </div>
-                                <div>
-                                    <span>Sin costo</span>
-                                    <strong t-att-class="job.summary.counts.nocost ? 'is-warn' : ''" t-esc="formatNumber(job.summary.counts.nocost)"/>
+                                <div class="o_lqa_prc__kpi is-ring">
+                                    <svg viewBox="0 0 36 36" class="o_lqa_prc__ring" aria-hidden="true">
+                                        <circle cx="18" cy="18" r="15.5" class="is-track"/>
+                                        <circle cx="18" cy="18" r="15.5" class="is-fill" t-att-stroke-dasharray="coverage(summary) * 0.974 + ' 100'"/>
+                                    </svg>
+                                    <div>
+                                        <span>Calculadas</span>
+                                        <strong t-esc="coverage(summary) + '%'"/>
+                                        <small><t t-esc="formatNumber(pricedCount(summary))"/> de <t t-esc="formatNumber(summary.counts.all)"/></small>
+                                    </div>
                                 </div>
-                                <div>
-                                    <span>Errores</span>
-                                    <strong t-att-class="job.summary.counts.failed ? 'is-danger' : ''" t-esc="formatNumber(job.summary.counts.failed)"/>
+                            </div>
+
+                            <div t-if="summary and summary.counts.all" class="o_lqa_prc__health">
+                                <div class="o_lqa_prc__spectrum" role="img" t-att-aria-label="healthLabel(summary)">
+                                    <t t-foreach="healthSegments(summary)" t-as="segment" t-key="segment.id">
+                                        <button
+                                            type="button"
+                                            t-att-class="'is-' + segment.id + (state.resultFilter === segment.id ? ' is-on' : '')"
+                                            t-att-style="'flex-grow:' + segment.count"
+                                            t-att-title="segment.label + ': ' + formatNumber(segment.count)"
+                                            t-on-click="() => this.setResultFilter(state.resultFilter === segment.id ? 'all' : segment.id)"
+                                        />
+                                    </t>
+                                </div>
+                                <div class="o_lqa_prc__chips">
+                                    <button
+                                        type="button"
+                                        t-att-class="state.resultFilter === 'all' ? 'is-on' : ''"
+                                        t-on-click="() => this.setResultFilter('all')"
+                                    >
+                                        Todas <b t-esc="formatNumber(summary.counts.all)"/>
+                                    </button>
+                                    <t t-foreach="healthSegments(summary)" t-as="segment" t-key="segment.id">
+                                        <button
+                                            type="button"
+                                            t-att-class="state.resultFilter === segment.id ? 'is-on' : ''"
+                                            t-att-title="segment.hint"
+                                            t-on-click="() => this.setResultFilter(segment.id)"
+                                        >
+                                            <i t-att-class="'o_lqa_prc__swatch is-' + segment.id"/>
+                                            <t t-esc="segment.label"/>
+                                            <b t-esc="formatNumber(segment.count)"/>
+                                        </button>
+                                    </t>
                                 </div>
                             </div>
 
                             <div class="o_lqa_prc__toolbar">
-                                <div class="o_lqa_prc__chips">
-                                    <t t-foreach="resultFilters" t-as="filter" t-key="filter.id">
-                                        <button
-                                            type="button"
-                                            t-att-class="(state.resultFilter === filter.id ? 'is-on ' : '') + (filter.tone ? 'tone-' + filter.tone : '')"
-                                            t-on-click="() => this.setResultFilter(filter.id)"
-                                        >
-                                            <t t-esc="filter.label"/>
-                                            <b t-esc="formatNumber(filter.count)"/>
-                                        </button>
-                                    </t>
-                                </div>
-                                <div class="o_lqa_prc__tools">
-                                    <label class="o_lqa_prc__search">
-                                        <i class="fa fa-search"/>
-                                        <input type="search" placeholder="MLA o SKU" t-att-value="state.search" t-on-input="onSearchInput"/>
-                                    </label>
-                                    <select class="o_lqa_prc__select" t-on-change="onSortChange">
-                                        <option value="" t-att-selected="!state.sort">Orden de carga</option>
-                                        <option value="margin_asc" t-att-selected="state.sort === 'margin_asc'">Menor margen</option>
-                                        <option value="margin_desc" t-att-selected="state.sort === 'margin_desc'">Mayor margen</option>
-                                        <option value="profit_desc" t-att-selected="state.sort === 'profit_desc'">Mayor ganancia</option>
-                                        <option value="profit_asc" t-att-selected="state.sort === 'profit_asc'">Mayor pérdida</option>
-                                    </select>
-                                </div>
+                                <label class="o_lqa_prc__search">
+                                    <i class="fa fa-search"/>
+                                    <input type="search" placeholder="Buscar MLA o SKU" t-att-value="state.search" t-on-input="onSearchInput"/>
+                                </label>
+                                <select class="o_lqa_prc__select" t-on-change="onSortChange" aria-label="Ordenar">
+                                    <option value="" t-att-selected="!state.sort">Orden de carga</option>
+                                    <option value="margin_asc" t-att-selected="state.sort === 'margin_asc'">Menor margen primero</option>
+                                    <option value="margin_desc" t-att-selected="state.sort === 'margin_desc'">Mayor margen primero</option>
+                                    <option value="profit_desc" t-att-selected="state.sort === 'profit_desc'">Mayor ganancia</option>
+                                    <option value="profit_asc" t-att-selected="state.sort === 'profit_asc'">Mayor pérdida</option>
+                                    <option value="price_desc" t-att-selected="state.sort === 'price_desc'">Precio más alto</option>
+                                </select>
                             </div>
 
                             <div t-if="!job.lines or !job.lines.length" class="o_lqa_prc__empty is-sm">
@@ -385,19 +558,21 @@
                                         <tr>
                                             <th class="is-expand"/>
                                             <th>Publicación</th>
-                                            <th>Tipo</th>
-                                            <th class="is-num">Precio venta</th>
+                                            <th class="is-num">Precio actual</th>
                                             <th class="is-num">Costos</th>
                                             <th class="is-num">Ganancia</th>
-                                            <th class="is-num">Margen</th>
+                                            <th class="is-margin">Margen</th>
                                             <th class="is-num">Precio sugerido</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <t t-foreach="job.lines" t-as="line" t-key="line.id">
                                             <tr
-                                                t-att-class="(state.expandedLineId === line.id ? 'is-open' : '') + (line.state === 'failed' ? ' is-failed' : '')"
+                                                t-att-class="'o_lqa_prc__line' + (state.expandedLineId === line.id ? ' is-open' : '') + (line.state === 'failed' ? ' is-failed' : '')"
+                                                tabindex="0"
+                                                t-att-aria-expanded="state.expandedLineId === line.id ? 'true' : 'false'"
                                                 t-on-click="() => this.toggleLine(line)"
+                                                t-on-keydown="(ev) => this.onLineKeydown(ev, line)"
                                             >
                                                 <td class="is-expand">
                                                     <span t-att-class="'o_lqa_prc__chev' + (state.expandedLineId === line.id ? ' is-open' : '')">
@@ -413,25 +588,37 @@
                                                             t-on-click.stop="noop"
                                                             t-esc="line.mla"
                                                         />
-                                                        <small t-esc="line.sku || 'Sin SKU'"/>
+                                                        <small>
+                                                            <t t-esc="line.sku || 'Sin SKU'"/>
+                                                            <span class="o_lqa_prc__type" t-esc="listingLabel(line.publicationType)"/>
+                                                        </small>
                                                     </div>
                                                 </td>
-                                                <td t-esc="listingLabel(line.publicationType)"/>
-                                                <t t-if="line.state === 'done' and !line.noCost">
+                                                <t t-if="isPriced(line)">
                                                     <td class="is-num" t-esc="formatCurrency(line.salePrice)"/>
                                                     <td class="is-num is-muted" t-esc="formatCurrency(line.totalCosts)"/>
                                                     <td t-att-class="'is-num is-strong ' + (line.operatingProfit > 0 ? 'is-ok' : 'is-danger')" t-esc="formatCurrency(line.operatingProfit)"/>
-                                                    <td class="is-num">
-                                                        <span t-att-class="'o_lqa_prc__margin ' + marginTone(line)" t-esc="formatPercent(line.marginValue)"/>
+                                                    <td class="is-margin">
+                                                        <span t-att-class="'o_lqa_prc__gauge ' + marginTone(line)">
+                                                            <span class="o_lqa_prc__gaugetrack"><i t-att-style="'width:' + gaugeWidth(line.marginValue) + '%'"/></span>
+                                                            <b t-esc="formatPercent(line.marginValue)"/>
+                                                        </span>
                                                     </td>
                                                     <td class="is-num">
                                                         <span class="o_lqa_prc__suggest">
-                                                            <t t-esc="formatCurrency(line.suggestedPrice)"/>
+                                                            <span>
+                                                                <t t-esc="formatCurrency(line.suggestedPrice)"/>
+                                                                <small t-if="priceDelta(line) !== null" t-att-class="'o_lqa_prc__delta ' + deltaTone(line)">
+                                                                    <i t-att-class="'fa ' + (priceDelta(line) > 0 ? 'fa-caret-up' : 'fa-caret-down')"/>
+                                                                    <t t-esc="formatPercent(Math.abs(priceDelta(line)))"/>
+                                                                </small>
+                                                            </span>
                                                             <button
                                                                 t-if="line.suggestedPrice"
                                                                 type="button"
                                                                 t-on-click.stop="() => this.copyText(Math.round(line.suggestedPrice), 'Precio sugerido')"
-                                                                title="Copiar"
+                                                                title="Copiar precio sugerido"
+                                                                aria-label="Copiar precio sugerido"
                                                             >
                                                                 <i class="fa fa-copy"/>
                                                             </button>
@@ -440,16 +627,25 @@
                                                 </t>
                                                 <t t-elif="line.state === 'done'">
                                                     <td class="is-num" t-esc="formatCurrency(line.salePrice)"/>
-                                                    <td colspan="4" class="is-note is-warn">
-                                                        <i class="fa fa-exclamation-triangle"/>
-                                                        <t t-if="line.unresolved">No se pudo calcular: la API de pricing no consiguió la comisión de MercadoLibre.</t>
-                                                        <t t-else="">Sin costo: la API de pricing no tiene datos de este SKU.</t>
+                                                    <td colspan="4" t-att-class="'is-note ' + (line.unresolved ? 'is-unresolved' : 'is-nocost')">
+                                                        <span class="o_lqa_prc__notepill">
+                                                            <t t-if="line.unresolved"><i class="fa fa-plug"/> No se pudo calcular</t>
+                                                            <t t-else=""><i class="fa fa-question-circle"/> Sin costo</t>
+                                                        </span>
+                                                        <t t-if="line.unresolved and line.unresolvedReasons and line.unresolvedReasons.length">
+                                                            <t t-foreach="line.unresolvedReasons" t-as="code" t-key="code">
+                                                                <span class="o_lqa_prc__reason is-row" t-esc="reasonLabel(code)"/>
+                                                            </t>
+                                                        </t>
+                                                        <t t-elif="line.unresolved">A price-api le faltó un dato (SKU, impuestos de la categoría o comisión).</t>
+                                                        <t t-else="">La API de pricing no tiene el costo de este SKU.</t>
                                                     </td>
                                                 </t>
                                                 <t t-elif="line.state === 'failed'">
                                                     <td class="is-num" t-esc="line.salePrice ? formatCurrency(line.salePrice) : '—'"/>
-                                                    <td colspan="4" class="is-note is-danger">
-                                                        <i class="fa fa-times-circle"/> <t t-esc="line.errorMessage or 'Error'"/>
+                                                    <td colspan="4" class="is-note is-failed">
+                                                        <span class="o_lqa_prc__notepill"><i class="fa fa-times"/> Error</span>
+                                                        <t t-esc="line.errorMessage or 'Error'"/>
                                                     </td>
                                                 </t>
                                                 <t t-else="">
@@ -458,14 +654,18 @@
                                                 </t>
                                             </tr>
                                             <tr t-if="state.expandedLineId === line.id" class="o_lqa_prc__detailrow">
-                                                <td colspan="8">
+                                                <td colspan="7">
                                                     <div class="o_lqa_prc__breakdown">
                                                         <div class="o_lqa_prc__bdmain">
-                                                            <h4>Composición del precio</h4>
+                                                            <h4>Cómo se compone el precio</h4>
                                                             <t t-if="line.breakdown and line.breakdown.rows.length">
+                                                                <t t-set="scale" t-value="breakdownScale(line.breakdown)"/>
                                                                 <t t-foreach="line.breakdown.rows" t-as="row" t-key="row.label">
-                                                                    <div t-att-class="'o_lqa_prc__bdrow is-' + row.kind">
+                                                                    <div t-att-class="'o_lqa_prc__fall is-' + row.kind + (row.value &lt; 0 ? ' is-neg' : '')">
                                                                         <span t-esc="row.label"/>
+                                                                        <span class="o_lqa_prc__falltrack">
+                                                                            <i t-att-style="'width:' + fallWidth(row.value, scale) + '%'"/>
+                                                                        </span>
                                                                         <b t-esc="breakdownValue(row)"/>
                                                                     </div>
                                                                 </t>
@@ -473,17 +673,74 @@
                                                             <p t-else="" class="o_lqa_prc__muted">Sin detalle de costos para esta fila.</p>
                                                         </div>
                                                         <div class="o_lqa_prc__bdside">
-                                                            <h4>Datos</h4>
-                                                            <div class="o_lqa_prc__bdrow"><span>MLA</span><b t-esc="line.mla"/></div>
-                                                            <div class="o_lqa_prc__bdrow"><span>SKU</span><b t-esc="line.sku || '—'"/></div>
-                                                            <div class="o_lqa_prc__bdrow"><span>Categoría</span><b t-esc="line.categoryId || '—'"/></div>
-                                                            <div class="o_lqa_prc__bdrow"><span>Tipo</span><b t-esc="listingLabel(line.publicationType)"/></div>
-                                                            <div t-if="line.meliContributionPercentage" class="o_lqa_prc__bdrow"><span>Aporte ML</span><b><t t-esc="line.meliContributionPercentage"/>%</b></div>
-                                                            <t t-if="line.breakdown">
-                                                                <t t-foreach="line.breakdown.facts" t-as="fact" t-key="fact.label">
-                                                                    <div class="o_lqa_prc__bdrow"><span t-esc="fact.label"/><b t-esc="fact.value"/></div>
+                                                            <div class="o_lqa_prc__sim">
+                                                                <h4><i class="fa fa-flask"/> Probar otro precio</h4>
+                                                                <div t-if="canSimulate(line)" class="o_lqa_prc__simform">
+                                                                    <label class="o_lqa_prc__money">
+                                                                        <span>$</span>
+                                                                        <input
+                                                                            type="number"
+                                                                            min="1"
+                                                                            step="1"
+                                                                            aria-label="Precio a probar"
+                                                                            t-att-value="state.simPrice"
+                                                                            t-on-input="onSimInput"
+                                                                            t-on-keydown="(ev) => this.onSimKeydown(ev, line)"
+                                                                        />
+                                                                    </label>
+                                                                    <button
+                                                                        type="button"
+                                                                        class="o_lqa_prc__btn is-primary is-sm"
+                                                                        t-att-disabled="state.simulating or !state.simPrice"
+                                                                        t-on-click="() => this.simulate(line)"
+                                                                    >
+                                                                        <i t-if="state.simulating" class="o_lqa_prc__spinner"/>
+                                                                        <span>Calcular</span>
+                                                                    </button>
+                                                                    <div class="o_lqa_prc__presets">
+                                                                        <t t-foreach="simPresets(line)" t-as="preset" t-key="preset.label">
+                                                                            <button type="button" t-on-click="() => this.simulate(line, preset.price)" t-esc="preset.label"/>
+                                                                        </t>
+                                                                    </div>
+                                                                </div>
+                                                                <p t-else="" class="o_lqa_prc__muted">Esta fila no tiene los datos para simular.</p>
+                                                                <div t-if="state.simResult and state.simResult.lineId === line.id" class="o_lqa_prc__simres">
+                                                                    <t t-set="sim" t-value="state.simResult"/>
+                                                                    <p t-if="sim.unresolved or sim.noCost" class="o_lqa_prc__muted">
+                                                                        La API no pudo calcular <t t-esc="formatCurrency(sim.salePrice)"/><t t-if="sim.unresolvedReasons and sim.unresolvedReasons.length">: <t t-esc="sim.unresolvedReasons.map((code) => reasonLabel(code).toLowerCase()).join(', ')"/></t>.
+                                                                    </p>
+                                                                    <t t-else="">
+                                                                        <div class="o_lqa_prc__simhead">
+                                                                            <span>Con <b t-esc="formatCurrency(sim.salePrice)"/></span>
+                                                                            <span t-att-class="'o_lqa_prc__gauge ' + marginTone(sim)">
+                                                                                <span class="o_lqa_prc__gaugetrack"><i t-att-style="'width:' + gaugeWidth(sim.marginValue) + '%'"/></span>
+                                                                                <b t-esc="formatPercent(sim.marginValue)"/>
+                                                                            </span>
+                                                                        </div>
+                                                                        <div class="o_lqa_prc__bdrow"><span>Ganancia</span>
+                                                                            <b t-att-class="sim.operatingProfit > 0 ? 'is-ok' : 'is-danger'">
+                                                                                <t t-esc="formatCurrency(sim.operatingProfit)"/>
+                                                                                <small t-if="isPriced(line)" class="o_lqa_prc__muted"> (<t t-esc="signedCurrency(sim.operatingProfit - line.operatingProfit)"/>)</small>
+                                                                            </b>
+                                                                        </div>
+                                                                        <div class="o_lqa_prc__bdrow"><span>Costos</span><b t-esc="formatCurrency(sim.totalCosts)"/></div>
+                                                                        <div class="o_lqa_prc__bdrow"><span>Neto para el vendedor</span><b t-esc="formatCurrency(sim.sellerNetPrice)"/></div>
+                                                                    </t>
+                                                                </div>
+                                                            </div>
+                                                            <div class="o_lqa_prc__facts">
+                                                                <h4>Datos</h4>
+                                                                <div class="o_lqa_prc__bdrow"><span>MLA</span><b t-esc="line.mla"/></div>
+                                                                <div class="o_lqa_prc__bdrow"><span>SKU</span><b t-esc="line.sku || '—'"/></div>
+                                                                <div class="o_lqa_prc__bdrow"><span>Categoría</span><b t-esc="line.categoryId || '—'"/></div>
+                                                                <div class="o_lqa_prc__bdrow"><span>Tipo</span><b t-esc="listingLabel(line.publicationType)"/></div>
+                                                                <div t-if="line.meliContributionPercentage" class="o_lqa_prc__bdrow"><span>Aporte ML</span><b><t t-esc="line.meliContributionPercentage"/>%</b></div>
+                                                                <t t-if="line.breakdown">
+                                                                    <t t-foreach="line.breakdown.facts" t-as="fact" t-key="fact.label">
+                                                                        <div class="o_lqa_prc__bdrow"><span t-esc="fact.label"/><b t-esc="fact.value"/></div>
+                                                                    </t>
                                                                 </t>
-                                                            </t>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </td>
