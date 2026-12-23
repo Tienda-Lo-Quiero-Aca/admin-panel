@@ -186,10 +186,22 @@ El Actualizador mantiene las publicaciones **premium** de Mercado Libre a partir
 Los porcentajes que se suman al precio de la clásica para obtener el de la premium. Se suman entre sí: con 14,5 % y 6 %, una clásica de $ 100.000 da una premium de $ 120.500. Arriba se ve cómo se arma el precio de la premium, parte por parte, con el precio de clásica que escribas.
 
 - **Cambiarlas.** Se agregan, editan o quitan en la lista, escribiendo el porcentaje o con el deslizador (que llega a 50 %), y nada se aplica hasta tocar **Guardar cambios**. Antes de guardar se ve de cuánto a cuánto pasa el recargo total. Solo puede hacerlo un administrador del panel.
-- **Cuándo se aplican.** Cada premium toma el precio nuevo la próxima vez que cambie su clásica. No se recalculan todas juntas.
+- **Cuándo se aplican.** Al guardar se lanza solo el [recálculo](#recalcular-todas-las-premium) de todas las premium con las variables nuevas. Antes de guardar, el panel avisa lo que va a hacer. Si había un recálculo en curso, se cancela y arranca otro.
 - **Sin variables.** El Actualizador suma un 18 % fijo. Al guardar la primera, ese 18 % deja de usarse: no se suma a lo cargado.
 - **Clásica en promoción.** El precio de la premium no se toca.
 - **Últimos cambios.** Quién cambió cada variable, cuándo, y cómo quedó el recargo total. Solo registra lo que se cambia desde el panel.
+
+### Recalcular todas las premium
+
+En la misma pantalla. Recorre todas las clásicas activas o pausadas y deja cada premium como corresponde: el precio con el recargo guardado, y el stock y el estado iguales a los de la clásica. Arranca al guardar las variables o con **Recalcular ahora**.
+
+- **Antes de arrancar** el panel dice qué se va a hacer, con qué recargo y si es en modo simulación (no envía nada a Mercado Libre) o real.
+- **Puede pausar o reactivar premium**, no solo cambiar precios.
+- **Corre en segundo plano** y puede tardar horas. Se puede cerrar la pantalla; el avance se actualiza cada 10 segundos mientras está abierta.
+- **Cancelar** frena lo que falta. Lo ya enviado no se deshace, y al volver a lanzarlo empieza desde el principio.
+- **Un recálculo usa siempre el mismo recargo**, el del momento en que arrancó. Hay uno solo a la vez.
+- **Si al guardar no arranca**, las variables quedan guardadas igual y el panel avisa: se lanza a mano. Si se guardó solo una parte de los cambios, no se lanza.
+- Lanzarlo y cancelarlo es solo para administradores del panel.
 
 ### Auditoría
 
@@ -398,6 +410,7 @@ Las direcciones de los servicios internos, sus claves y los tiempos de espera. S
 | Eliminar carpetas de Selecciones | Las propias | Todas |
 | Ejecutar acciones de la Central de Promociones | — | ✓ |
 | Cambiar las Variables de Pricing del Actualizador | — | ✓ |
+| Lanzar o cancelar el recálculo de las premium | — | ✓ |
 | Emitir notas de crédito | — | ✓ |
 | Conectar Claude y facturar desde el chat | ✓ | ✓ |
 | Ver los pedidos y conexiones de Claude, y cortarlas | Los propios | Los de todos |

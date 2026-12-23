@@ -154,6 +154,15 @@ class ResConfigSettings(models.TransientModel):
         default="central-promos-enginee",
         config_parameter="lqa_admin_panel.mercadolibre_promotions_datadog_service",
     )
+    lqa_updater_api_url = fields.Char(
+        string="URL API Actualizador",
+        default="https://api.update-catalog-meli.loquieroaca.com",
+        config_parameter="lqa_admin_panel.updater_api_url",
+    )
+    lqa_updater_api_key = fields.Char(
+        string="API Key Actualizador",
+        config_parameter="lqa_admin_panel.updater_api_key",
+    )
     lqa_datadog_api_url = fields.Char(
         string="URL API Datadog",
         default="https://api.us5.datadoghq.com",

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.UpdaterRecalculation">
+        <section class="o_lqa_upd__card" aria-label="Recalcular todas las premium">
+            <div class="o_lqa_upd__cardhead is-recalc">
+                <div>
+                    <h2>Recalcular todas las premium</h2>
+                    <p class="o_lqa_upd__foot">
+                        Revisa todas las clásicas y actualiza precio, stock y estado de sus premium. Se lanza solo al guardar las variables.
+                    </p>
+                </div>
+                <t t-if="data and data.configured and data.can_run">
+                    <button
+                        t-if="data.running"
+                        type="button"
+                        class="o_lqa_upd__ghost"
+                        t-att-disabled="props.recalculation.busy"
+                        t-on-click="() => props.recalculation.askCancel()"
+                    >Cancelar</button>
+                    <button
+                        t-else=""
+                        type="button"
+                        class="o_lqa_upd__soft"
+                        t-att-disabled="props.recalculation.busy or props.blocked"
+                        t-att-title="props.blocked ? 'Primero guardá o descartá los cambios' : ''"
+                        t-on-click="() => props.recalculation.askStart(props.percentage)"
+                    >
+                        <i class="fa fa-refresh"/> Recalcular ahora
+                    </button>
+                </t>
+            </div>
+
+            <div t-if="props.recalculation.error" class="o_lqa_upd__alert" role="alert">
+                <i class="fa fa-exclamation-circle"/>
+                <span t-esc="props.recalculation.error"/>
+                <button type="button" class="o_lqa_upd__ghost" t-on-click="() => props.recalculation.load()">Reintentar</button>
+            </div>
+
+            <p t-if="data and !data.configured" class="o_lqa_upd__notice">
+                <i class="fa fa-plug"/>
+                <t t-if="data.can_configure">
+                    <span>Falta la clave del Actualizador. Hasta que se cargue, no se recalcula ni al guardar las variables.</span>
+                    <button type="button" class="o_lqa_upd__ghost" t-on-click="() => props.openSettings()">Abrir Ajustes</button>
+                </t>
+                <span t-else="">Falta la clave del Actualizador: pedile a un administrador que la cargue en Ajustes. Hasta entonces no se recalcula.</span>
+            </p>
+
+            <t t-if="data and data.configured">
+                <p t-if="data.simulation" class="o_lqa_upd__notice">
+                    <i class="fa fa-flask"/>
+                    <span><strong>Está en modo simulación.</strong> Calcula los cambios, pero no los envía a Mercado Libre.</span>
+                </p>
+                <div t-if="run" class="o_lqa_upd__run" t-att-aria-live="data.running ? 'polite' : 'off'">
+                    <div class="o_lqa_upd__runstate">
+                        <span t-att-class="'o_lqa_upd__badge ' + badge.tone"><i t-att-class="badge.icon"/> <t t-esc="badge.label"/></span>
+                        <span class="o_lqa_upd__muted"><t t-esc="when"/><t t-if="run.simulation"> · simulado</t></span>
+                    </div>
+                    <dl>
+                        <div t-foreach="figures" t-as="figure" t-key="figure.label">
+                            <dt t-esc="figure.label"/>
+                            <dd t-esc="figure.value"/>
+                        </div>
+                    </dl>
+                </div>
+                <p t-if="run and run.error and (run.state === 'failed' or run.state === 'expired')" class="o_lqa_upd__foot" t-esc="'Último error: ' + run.error"/>
+                <p t-if="!run" class="o_lqa_upd__foot">Todavía no se corrió ninguna vez.</p>
+            </t>
+        </section>
+    </t>
+
+    <t t-name="lqa_admin_panel.UpdaterRecalculationDialog">
+        <Dialog size="'md'" title="props.title" modalRef="modalRef" contentClass="'o_lqa_upd_dialog'">
+            <div class="o_lqa_upd_ask">
+                <p t-if="props.saves">
+                    Se guardan las variables y se recalculan <strong>todas las premium</strong> con un recargo de <strong t-esc="percentage"/>.
+                </p>
+                <p t-else="">
+                    Se recalculan <strong>todas las premium</strong> con el recargo guardado, <strong t-esc="percentage"/>.
+                </p>
+                <ul>
+                    <li><strong>Precio:</strong> el de la clásica más el recargo. Si la clásica está en promoción, no se toca.</li>
+                    <li><strong>Stock y estado:</strong> quedan iguales a los de la clásica. Puede pausar o reactivar premium.</li>
+                    <li>Corre en segundo plano y puede tardar horas. Se puede cancelar, pero lo ya enviado no se deshace.</li>
+                    <li t-if="props.running">Hay un recálculo en curso: se cancela y arranca uno nuevo.</li>
+                </ul>
+                <p t-att-class="'o_lqa_upd_ask__mode ' + tone">
+                    <t t-if="props.simulation === true"><strong>Modo simulación:</strong> no se envía nada a Mercado Libre.</t>
+                    <t t-elif="props.simulation === false"><strong>Modo real:</strong> los cambios se envían a Mercado Libre.</t>
+                    <t t-else=""><strong>No se pudo saber si está en modo simulación.</strong> Los cambios pueden enviarse a Mercado Libre.</t>
+                </p>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="_confirm" t-esc="props.confirmLabel"/>
+                <button class="btn btn-secondary" t-on-click="_cancel" t-esc="props.cancelLabel"/>
+            </t>
+        </Dialog>
+    </t>
+</templates>

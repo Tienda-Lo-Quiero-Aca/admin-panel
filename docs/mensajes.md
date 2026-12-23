@@ -70,6 +70,7 @@ Estos avisos aparecen cuando falta una dirección o una clave. Se cargan en **Aj
 | Configurá la clave interna de Invoice ARCA. | *Clave interna Invoice ARCA* (`LQA_ACCOUNTING_INVOICE_API_KEY`). |
 | Configurá la clave interna de Madre para contabilidad. | *Clave interna Madre Contable* (`LQA_ACCOUNTING_MADRE_API_KEY`). |
 | Falta conectar Catalog Sync (en Monitor y Variables de Pricing). | *Clave interna Catalog Sync* (`LQA_CATALOG_SYNC_API_KEY`). |
+| Falta la clave del Actualizador (en Variables de Pricing). | *API Key Actualizador* (`LQA_UPDATER_API_KEY`), la `API_KEY` de update-catalog-meli. |
 | Falta conectar Datadog (en Auditoría). | *API Key* y *Application Key* de Datadog (`LQA_DATADOG_API_KEY`, `LQA_DATADOG_APP_KEY`). |
 | Datadog rechazó las claves. | Alguna está mal, o a la Application Key le falta el permiso `logs_read_data`. |
 | Configurá la URL y la API key de Pricing. | *URL* y *API key Pricing MercadoLibre*. |
@@ -85,6 +86,7 @@ Estos avisos aparecen cuando falta una dirección o una clave. Se cargan en **Aj
 |---|---|
 | No tenés permisos para *…* | Tu usuario no tiene el permiso de *Usuario comercial*. Lo asigna un administrador en **Usuarios y permisos**. |
 | Solo administradores del panel pueden cambiar las variables. | Las Variables de Pricing del Actualizador requieren *Administrador del panel*. |
+| Solo administradores del panel pueden recalcular las premium. | El recálculo requiere *Administrador del panel*. |
 | Solo administradores del panel pueden ejecutar acciones. | Las acciones de la Central de Promociones requieren *Administrador del panel*. |
 | Solo administradores del panel pueden emitir notas de crédito. | Lo mismo, para las notas de crédito. |
 | Solo podés eliminar carpetas creadas por tu usuario. | En Selecciones, cada uno elimina las suyas; un administrador, todas. |

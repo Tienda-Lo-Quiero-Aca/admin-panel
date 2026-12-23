@@ -21,5 +21,6 @@ from . import retailers_publisher_service
 from . import retailers_service
 from . import retailers_teams_notification
 from . import updater_service
+from . import updater_recalculation
 from . import user_management_service
 from . import account_service

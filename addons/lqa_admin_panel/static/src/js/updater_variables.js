@@ -3,6 +3,7 @@
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { LqaUpdaterRecalculation, useRecalculation } from "@lqa_admin_panel/js/updater_recalculation";
 
 const EXAMPLE_PRICE = 100000;
 
@@ -34,12 +35,14 @@ const round = (value) => Math.round(value * 10000) / 10000;
 
 export class LqaUpdaterVariables extends Component {
     static template = "lqa_admin_panel.UpdaterVariables";
+    static components = { LqaUpdaterRecalculation };
     static props = ["*"];
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.recalculation = useRecalculation();
         this.nextKey = 1;
         this.state = useState({
             data: null,
@@ -169,6 +172,24 @@ export class LqaUpdaterVariables extends Component {
         );
     }
 
+    // Sin la clave del Actualizador se guarda igual, pero no se recalcula.
+    get recalculates() {
+        return this.recalculation.data?.configured !== false;
+    }
+
+    askSave() {
+        if (!this.recalculates) {
+            return this.save();
+        }
+        this.recalculation.ask({
+            title: "Guardar y recalcular",
+            confirmLabel: "Guardar y recalcular",
+            saves: true,
+            percentage: this.draftTotal,
+            confirm: () => this.save(),
+        });
+    }
+
     async save() {
         this.state.saving = true;
         try {
@@ -183,6 +204,18 @@ export class LqaUpdaterVariables extends Component {
                         : result.error,
                     { type: "danger" }
                 );
+            } else if (result.recalculation.started) {
+                // Al arrancar, el recalculo borra los valores viejos del Actualizador.
+                this.notification.add("Variables guardadas. Arrancó el recálculo de las premium.", {
+                    type: "success",
+                });
+            } else if (this.recalculates && result.recalculation.error) {
+                this.notification.add(
+                    "Las variables se guardaron, pero no arrancó el recálculo. " +
+                        result.recalculation.error +
+                        " Lanzalo con «Recalcular ahora».",
+                    { type: "warning", sticky: true }
+                );
             } else if (!result.cache_cleared) {
                 this.notification.add(
                     "Se guardó, pero no se pudo avisar al Actualizador. Puede seguir usando los valores anteriores hasta 24 horas.",
@@ -191,7 +224,7 @@ export class LqaUpdaterVariables extends Component {
             } else {
                 this.notification.add("Variables guardadas.", { type: "success" });
             }
-            await this.load();
+            await Promise.all([this.load(), this.recalculation.load()]);
         } catch (error) {
             this.notification.add(
                 error?.data?.message || "No se pudieron guardar las variables.",

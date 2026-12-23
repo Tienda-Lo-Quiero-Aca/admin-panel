@@ -1,6 +1,6 @@
 {
     "name": "LQA Admin Panel",
-    "version": "18.0.1.0.164",
+    "version": "18.0.1.0.165",
     "category": "Sales",
     "summary": "Panel interno para areas operativas de Lo Quiero Aca",
     "author": "Lo Quiero Aca",
@@ -41,6 +41,7 @@
             "lqa_admin_panel/static/src/js/mercadolibre_pricing_notifications.js",
             "lqa_admin_panel/static/src/js/mercadolibre_promotions.js",
             "lqa_admin_panel/static/src/js/mercadolibre_monitor.js",
+            "lqa_admin_panel/static/src/js/updater_recalculation.js",
             "lqa_admin_panel/static/src/js/updater_variables.js",
             "lqa_admin_panel/static/src/js/updater_audit.js",
             "lqa_admin_panel/static/src/js/updater_alerts.js",
@@ -92,6 +93,7 @@
             "lqa_admin_panel/static/src/xml/mercadolibre_pricing.xml",
             "lqa_admin_panel/static/src/xml/mercadolibre_promotions.xml",
             "lqa_admin_panel/static/src/xml/mercadolibre_monitor.xml",
+            "lqa_admin_panel/static/src/xml/updater_recalculation.xml",
             "lqa_admin_panel/static/src/xml/updater_variables.xml",
             "lqa_admin_panel/static/src/xml/updater_audit.xml",
             "lqa_admin_panel/static/src/xml/updater_alerts.xml",
