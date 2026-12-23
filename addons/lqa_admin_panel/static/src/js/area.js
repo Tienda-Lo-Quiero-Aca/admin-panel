@@ -16,6 +16,7 @@ const ICONS = {
     "mercadolibre.deleter": "trash-o",
     "mercadolibre.monitor": "heartbeat",
     "actualizador.variables": "sliders",
+    "actualizador.runs": "play-circle",
     "actualizador.audit": "list-alt",
     "automeli.catalog": "th-large",
     "automeli.selections": "check-square-o",

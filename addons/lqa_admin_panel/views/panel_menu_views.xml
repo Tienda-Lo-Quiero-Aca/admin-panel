@@ -175,6 +175,11 @@
         <field name="tag">lqa_admin_panel.updater_variables</field>
     </record>
 
+    <record id="action_lqa_updater_runs" model="ir.actions.client">
+        <field name="name">Ejecuciones manuales</field>
+        <field name="tag">lqa_admin_panel.updater_runs</field>
+    </record>
+
     <record id="action_lqa_updater_audit" model="ir.actions.client">
         <field name="name">Auditoria</field>
         <field name="tag">lqa_admin_panel.updater_audit</field>
@@ -294,6 +299,15 @@
         parent="menu_lqa_updater"
         action="action_lqa_updater_variables"
         sequence="10"
+        groups="lqa_admin_panel.group_lqa_commercial_user"
+    />
+
+    <menuitem
+        id="menu_lqa_updater_runs"
+        name="Ejecuciones manuales"
+        parent="menu_lqa_updater"
+        action="action_lqa_updater_runs"
+        sequence="15"
         groups="lqa_admin_panel.group_lqa_commercial_user"
     />
 

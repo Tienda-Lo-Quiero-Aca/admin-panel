@@ -158,3 +158,81 @@ class TestUpdaterRecalculation(TransactionCase):
         with self.assertRaises(AccessError):
             user.cancel_recalculation()
         self.assertEqual(self.apis.launches(), [])
+
+
+@tagged("post_install", "-at_install")
+class TestUpdaterRunsScreen(TransactionCase):
+    def test_manual_runs_screen_is_in_the_updater_menu(self):
+        menu = self.env.ref("lqa_admin_panel.menu_lqa_updater_runs")
+        self.assertEqual(menu.parent_id, self.env.ref("lqa_admin_panel.menu_lqa_updater"))
+        self.assertEqual(menu.action.tag, "lqa_admin_panel.updater_runs")
+        section = self.env.ref("lqa_admin_panel.panel_section_updater_runs")
+        self.assertEqual(section.module_id, self.env.ref("lqa_admin_panel.panel_module_updater"))
+        self.assertEqual(section.action_xmlid, "lqa_admin_panel.action_lqa_updater_runs")
+
+
+@tagged("post_install", "-at_install")
+class TestRecalculationLog(TransactionCase):
+    def setUp(self):
+        super().setUp()
+        self.service = self.env["lqa.updater.service"]
+
+    def test_page_line_becomes_one_row_per_changed_premium(self):
+        log = {
+            "attributes": {
+                "timestamp": "2026-12-23T12:00:00.000Z",
+                "message": "Premium recalculate page processed",
+                "attributes": {
+                    "runId": "r1",
+                    "page": 4,
+                    "changes": [
+                        {
+                            "sku": "ABC-1",
+                            "classic": "MLA111",
+                            "premium": "MLA222",
+                            "classicPrice": 100000,
+                            "changes": {"price": [115000, 118000], "stock": [3, 5]},
+                        },
+                        "basura",
+                    ],
+                },
+            }
+        }
+        rows = self.service._recalculation_changes(log)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["premium"], "MLA222")
+        self.assertEqual(rows[0]["page"], 4)
+        self.assertEqual(
+            rows[0]["fields"],
+            [
+                {"name": "price", "before": 115000, "after": 118000},
+                {"name": "stock", "before": 3, "after": 5},
+            ],
+        )
+
+    def test_retried_page_is_a_warning_not_a_failure(self):
+        event = self.service._recalculation_event(
+            {
+                "id": "e1",
+                "attributes": {
+                    "message": "Premium recalculate page attempt failed",
+                    "attributes": {"page": 3, "attemptsMade": 1, "maxAttempts": 3, "error": "503"},
+                },
+            }
+        )
+        self.assertEqual(event["tone"], "warn")
+        self.assertEqual(event["attempts"], "1/3")
+
+    def test_log_without_datadog_keys_says_so(self):
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param("lqa_admin_panel.datadog_api_key", "")
+        params.set_param("lqa_admin_panel.datadog_app_key", "")
+        result = self.service.get_recalculation_log("r1")
+        self.assertFalse(result["configured"])
+
+    def test_log_rejects_odd_run_ids(self):
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param("lqa_admin_panel.datadog_api_key", "x")
+        params.set_param("lqa_admin_panel.datadog_app_key", "y")
+        with self.assertRaises(UserError):
+            self.service.get_recalculation_log('r1" OR service:*')

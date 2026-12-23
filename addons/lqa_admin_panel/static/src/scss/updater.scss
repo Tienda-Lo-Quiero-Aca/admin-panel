@@ -1273,3 +1273,239 @@ $upd-shadow: 0 1px 2px rgba(22, 25, 44, 0.04), 0 10px 30px rgba(22, 25, 44, 0.05
         transition: none;
     }
 }
+
+// Ejecuciones manuales
+.o_lqa_upd__runs {
+    display: grid;
+    gap: 12px;
+}
+
+.o_lqa_upd__runsnote {
+    margin: 0;
+    padding: 0 4px;
+
+    a {
+        font-weight: 600;
+    }
+}
+
+.o_lqa_upd__log {
+    padding: 0;
+    overflow: hidden;
+
+    > *:not(.o_lqa_upd__loghead) {
+        margin-right: 20px;
+        margin-left: 20px;
+    }
+
+    > *:last-child:not(.o_lqa_upd__loghead) {
+        margin-bottom: 20px;
+    }
+}
+
+.o_lqa_upd__loghead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 18px 20px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    span {
+        display: grid;
+        gap: 2px;
+    }
+
+    strong {
+        font-size: 15px;
+    }
+
+    small {
+        color: $upd-muted;
+        font-size: 13px;
+    }
+
+    &:hover {
+        background: rgba(79, 70, 229, 0.04);
+    }
+}
+
+.o_lqa_upd__logbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.o_lqa_upd__logtabs {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 10px;
+    background: #eef0f7;
+
+    button {
+        padding: 6px 14px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: $upd-muted;
+        font-weight: 600;
+        cursor: pointer;
+
+        &.is-on {
+            background: #fff;
+            color: #1e1b4b;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+        }
+    }
+}
+
+.o_lqa_upd__logactions {
+    display: flex;
+    gap: 8px;
+
+    a {
+        text-decoration: none;
+    }
+}
+
+.o_lqa_upd__events {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        position: relative;
+        display: grid;
+        grid-template-columns: 14px minmax(0, 1fr);
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid #eef0f5;
+
+        &:last-child {
+            border-bottom: 0;
+        }
+    }
+
+    .is-ok .o_lqa_upd__eventdot { background: #10b981; }
+    .is-warn .o_lqa_upd__eventdot { background: #f97316; }
+    .is-error .o_lqa_upd__eventdot { background: #e11d48; }
+}
+
+.o_lqa_upd__eventdot {
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: #6366f1;
+}
+
+.o_lqa_upd__eventhead {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+
+    time {
+        color: $upd-muted;
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.o_lqa_upd__eventmeta {
+    margin: 2px 0 0;
+    color: $upd-muted;
+    font-size: 13px;
+}
+
+.o_lqa_upd__eventerror {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #fff1f2;
+    color: #9f1239;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.o_lqa_upd__changes {
+    overflow-x: auto;
+
+    table {
+        width: 100%;
+        min-width: 560px;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    th {
+        padding: 8px 10px;
+        border-bottom: 1px solid #e5e7f0;
+        color: $upd-muted;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    td {
+        padding: 9px 10px;
+        border-bottom: 1px solid #f1f2f7;
+        vertical-align: top;
+    }
+}
+
+.o_lqa_upd__mlas {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    i {
+        margin: 0 4px;
+        color: $upd-muted;
+    }
+}
+
+.o_lqa_upd__chg {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 8px 4px 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f5f3ff;
+    white-space: nowrap;
+
+    b {
+        color: #4c1d95;
+        font-weight: 700;
+    }
+
+    s {
+        color: $upd-muted;
+    }
+
+    i {
+        color: #7c3aed;
+        font-size: 11px;
+    }
+}
+
+.o_lqa_upd__logmore {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}

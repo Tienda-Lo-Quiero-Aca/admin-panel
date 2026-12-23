@@ -191,9 +191,17 @@ Los porcentajes que se suman al precio de la clásica para obtener el de la prem
 - **Clásica en promoción.** El precio de la premium no se toca.
 - **Últimos cambios.** Quién cambió cada variable, cuándo, y cómo quedó el recargo total. Solo registra lo que se cambia desde el panel.
 
+### Ejecuciones manuales
+
+Los procesos del Actualizador que se lanzan a mano, cada uno en su tarjeta con su estado, su avance y su botón. Por ahora hay uno: [recalcular todas las premium](#recalcular-todas-las-premium). Abajo se ve el recargo guardado y un acceso a Variables de Pricing, donde se cambia. Debajo de la tarjeta está el **registro de la última corrida**, que se trae de Datadog al abrirlo (no se actualiza solo, para no gastar consultas):
+
+- **Eventos:** cuándo arrancó y desde dónde (el botón o Variables de Pricing), los cortes, las cancelaciones y cuándo terminó, con lo que revisó y por qué no cambió el resto. Un intento fallido de una página se muestra como aviso: se reintenta solo.
+- **Cambios:** solo las premium que cambian, con el antes y el después de precio, stock o estado. Se leen de a 5 páginas de 500 clásicas; **Cargar más** sigue. "Enviado" es encolado para Mercado Libre, no confirmado.
+- **Datadog** abre la misma búsqueda allá. Las corridas anteriores a la última no se muestran: el Actualizador guarda solo la última. Ver la pantalla es para todos los usuarios de Comercial; lanzar y cancelar, solo para administradores.
+
 ### Recalcular todas las premium
 
-En la misma pantalla. Recorre todas las clásicas activas o pausadas y deja cada premium como corresponde: el precio con el recargo guardado, y el stock y el estado iguales a los de la clásica. Arranca al guardar las variables o con **Recalcular ahora**.
+Está en **Ejecuciones manuales** y también en Variables de Pricing. Recorre todas las clásicas activas o pausadas y deja cada premium como corresponde: el precio con el recargo guardado, y el stock y el estado iguales a los de la clásica. Arranca al guardar las variables o con **Recalcular ahora**.
 
 - **Antes de arrancar** el panel dice qué se va a hacer, con qué recargo y si es en modo simulación (no envía nada a Mercado Libre) o real.
 - **Puede pausar o reactivar premium**, no solo cambiar precios.

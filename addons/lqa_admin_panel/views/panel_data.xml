@@ -110,6 +110,16 @@
         <field name="active" eval="True"/>
     </record>
 
+    <record id="panel_section_updater_runs" model="lqa.panel.section">
+        <field name="module_id" ref="panel_module_updater"/>
+        <field name="name">Ejecuciones manuales</field>
+        <field name="code">runs</field>
+        <field name="description">Procesos que se lanzan a mano, como recalcular todas las premium.</field>
+        <field name="sequence">15</field>
+        <field name="action_xmlid">lqa_admin_panel.action_lqa_updater_runs</field>
+        <field name="active" eval="True"/>
+    </record>
+
     <record id="panel_section_updater_audit" model="lqa.panel.section">
         <field name="module_id" ref="panel_module_updater"/>
         <field name="name">Auditoría</field>

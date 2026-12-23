@@ -27,6 +27,7 @@ const ITEMS = {
     mercadolibre_monitor: ["heartbeat"],
     updater: ["refresh", "De clásica a premium"],
     updater_variables: ["sliders"],
+    updater_runs: ["play-circle"],
     updater_audit: ["list-alt"],
     automeli: ["cubes", "Productos importados"],
     automeli_dashboard: ["dashboard"],

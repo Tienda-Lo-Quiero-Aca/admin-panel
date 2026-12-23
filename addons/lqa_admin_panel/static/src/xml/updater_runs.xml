@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="lqa_admin_panel.UpdaterRuns">
+        <div class="o_lqa_upd">
+            <div class="o_lqa_upd__inner">
+                <header class="o_lqa_upd__header">
+                    <span class="o_lqa_upd__mark"><i class="fa fa-play-circle"/></span>
+                    <div>
+                        <h1>Ejecuciones manuales</h1>
+                        <p>Procesos del Actualizador que se lanzan a mano. Corren en segundo plano: podés cerrar la pantalla.</p>
+                    </div>
+                </header>
+
+                <div t-if="state.error" class="o_lqa_upd__alert" role="alert">
+                    <i class="fa fa-exclamation-circle"/>
+                    <span t-esc="state.error"/>
+                    <button type="button" class="o_lqa_upd__ghost" t-on-click="reload">Reintentar</button>
+                </div>
+
+                <section t-if="state.variables and !state.variables.configured" class="o_lqa_upd__setup">
+                    <span class="o_lqa_upd__mark"><i class="fa fa-plug"/></span>
+                    <h2>Falta conectar Catalog Sync</h2>
+                    <p>El recálculo usa el recargo guardado en Variables de Pricing, que vive en Catalog Sync. Hasta que se cargue su clave en Ajustes, no se puede lanzar.</p>
+                    <button t-if="state.variables.can_configure" type="button" class="o_lqa_upd__primary" t-on-click="openSettings">Abrir Ajustes</button>
+                </section>
+
+                <div t-if="!state.variables and !state.error" class="o_lqa_upd__loading" role="status" aria-label="Cargando las ejecuciones">
+                    <div/>
+                </div>
+
+                <div t-if="ready" class="o_lqa_upd__runs">
+                    <LqaUpdaterRecalculation
+                        recalculation="recalculation"
+                        percentage="percentage"
+                        blocked="false"
+                        openSettings.bind="openSettings"
+                    />
+                    <LqaRecalculationLog
+                        t-if="recalculation.data and recalculation.data.run and recalculation.data.run.id"
+                        t-key="recalculation.data.run.id"
+                        runId="recalculation.data.run.id"
+                        running="recalculation.data.running"
+                    />
+                    <p class="o_lqa_upd__foot o_lqa_upd__runsnote">
+                        Recargo guardado: <strong t-esc="percentage.toLocaleString('es-AR', { maximumFractionDigits: 4 }) + ' %'"/>.
+                        Para cambiarlo, andá a
+                        <a href="#" t-on-click.prevent="openVariables">Variables de Pricing</a>;
+                        al guardar se ofrece recalcular.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="lqa_admin_panel.UpdaterRecalculationLog">
+        <section class="o_lqa_upd__card o_lqa_upd__log" aria-label="Registro de la corrida">
+            <button type="button" class="o_lqa_upd__loghead" t-att-aria-expanded="state.open ? 'true' : 'false'" t-on-click="toggle">
+                <span>
+                    <strong>Registro de la última corrida</strong>
+                    <small>Inicio, fin, cortes y qué premium cambiaron. Sale de los logs en Datadog y se trae al abrirlo.</small>
+                </span>
+                <i t-att-class="'fa ' + (state.open ? 'fa-angle-up' : 'fa-angle-down')"/>
+            </button>
+
+            <t t-if="state.open">
+                <p t-if="!state.configured" class="o_lqa_upd__notice">
+                    <i class="fa fa-plug"/>
+                    <span>Faltan las claves de Datadog en Ajustes<t t-if="!state.canConfigure">: pedíselas a un administrador</t>.</span>
+                </p>
+                <t t-else="">
+                    <div class="o_lqa_upd__logbar">
+                        <div class="o_lqa_upd__logtabs" role="tablist">
+                            <button type="button" role="tab" t-att-aria-selected="state.kind === 'events' ? 'true' : 'false'" t-att-class="state.kind === 'events' ? 'is-on' : ''" t-on-click="() => this.show('events')">Eventos</button>
+                            <button type="button" role="tab" t-att-aria-selected="state.kind === 'changes' ? 'true' : 'false'" t-att-class="state.kind === 'changes' ? 'is-on' : ''" t-on-click="() => this.show('changes')">Cambios</button>
+                        </div>
+                        <div class="o_lqa_upd__logactions">
+                            <button type="button" class="o_lqa_upd__ghost" t-att-disabled="state.loading" t-on-click="() => this.load(state.kind)">
+                                <i t-att-class="'fa fa-refresh' + (state.loading ? ' fa-spin' : '')"/> Actualizar
+                            </button>
+                            <a t-if="state.datadogUrl" class="o_lqa_upd__ghost" t-att-href="state.datadogUrl" target="_blank" rel="noopener noreferrer">
+                                <i class="fa fa-external-link"/> Datadog
+                            </a>
+                        </div>
+                    </div>
+
+                    <div t-if="state.error" class="o_lqa_upd__alert" role="alert">
+                        <i class="fa fa-exclamation-circle"/>
+                        <span t-esc="state.error"/>
+                    </div>
+
+                    <p t-if="state.kind === 'changes'" class="o_lqa_upd__foot">
+                        Solo las premium que cambian, con lo que cambió. "Enviado" quiere decir encolado para Mercado Libre, no confirmado.
+                    </p>
+
+                    <div t-if="state.loading and !state.rows.length" class="o_lqa_upd__loading" role="status" aria-label="Leyendo el registro"><div/></div>
+
+                    <p t-elif="state.loaded and !state.rows.length and !state.error" class="o_lqa_upd__empty">
+                        <t t-if="state.kind === 'events'">Todavía no hay eventos de esta corrida en Datadog. Pueden tardar un minuto en aparecer.</t>
+                        <t t-elif="state.pages">Las páginas leídas no tienen premium que cambien.</t>
+                        <t t-else="">Todavía no hay páginas procesadas de esta corrida en Datadog.</t>
+                    </p>
+
+                    <ol t-if="state.kind === 'events' and state.rows.length" class="o_lqa_upd__events">
+                        <li t-foreach="state.rows" t-as="row" t-key="row.id" t-att-class="'is-' + row.tone">
+                            <span class="o_lqa_upd__eventdot"/>
+                            <div>
+                                <div class="o_lqa_upd__eventhead">
+                                    <strong t-esc="row.label"/>
+                                    <time t-esc="dateTime(row.date)"/>
+                                </div>
+                                <p class="o_lqa_upd__eventmeta">
+                                    <t t-if="row.source">Desde <t t-esc="row.source === 'panel-variables' ? 'Variables de Pricing' : row.source === 'panel' ? 'el botón del panel' : row.source"/>. </t>
+                                    <t t-if="row.page !== undefined and row.page !== null">Página <t t-esc="row.page"/><t t-if="row.attempts"> · intento <t t-esc="row.attempts"/></t>. </t>
+                                    <t t-if="row.classics">Clásicas: <t t-esc="row.classics.toLocaleString('es-AR')"/>. </t>
+                                    <t t-if="outcomesText(row)"><t t-esc="outcomesText(row)"/>. </t>
+                                    <t t-if="row.percentage !== undefined and row.percentage !== null">Recargo <t t-esc="row.percentage.toLocaleString('es-AR')"/> %. </t>
+                                </p>
+                                <p t-if="skipText(row)" class="o_lqa_upd__eventmeta">Sin cambios por: <t t-esc="skipText(row)"/></p>
+                                <code t-if="row.error" class="o_lqa_upd__eventerror" t-esc="row.error"/>
+                            </div>
+                        </li>
+                    </ol>
+
+                    <div t-if="state.kind === 'changes' and state.rows.length" class="o_lqa_upd__changes">
+                        <table>
+                            <thead>
+                                <tr><th>SKU</th><th>Clásica → premium</th><th>Qué cambió</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="state.rows" t-as="row" t-key="row_index">
+                                    <td><code t-esc="row.sku or '—'"/></td>
+                                    <td class="o_lqa_upd__mlas"><span t-esc="row.classic"/> <i class="fa fa-long-arrow-right"/> <span t-esc="row.premium"/></td>
+                                    <td>
+                                        <span t-foreach="row.fields" t-as="field" t-key="field.name" class="o_lqa_upd__chg">
+                                            <b t-esc="fieldLabel(field.name)"/>
+                                            <s t-esc="fieldValue(field.name, field.before)"/>
+                                            <i class="fa fa-long-arrow-right"/>
+                                            <span t-esc="fieldValue(field.name, field.after)"/>
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div t-if="state.cursor" class="o_lqa_upd__logmore">
+                        <button type="button" class="o_lqa_upd__ghost" t-att-disabled="state.loading" t-on-click="() => this.load(state.kind, true)">
+                            <i t-if="state.loading" class="fa fa-refresh fa-spin"/>
+                            Cargar más
+                        </button>
+                        <span t-if="state.kind === 'changes'" class="o_lqa_upd__muted">
+                            <t t-esc="state.rows.length.toLocaleString('es-AR')"/> cambios de <t t-esc="state.pages"/> páginas leídas
+                        </span>
+                    </div>
+                </t>
+            </t>
+        </section>
+    </t>
+</templates>
