@@ -454,6 +454,18 @@ class LqaUpdaterService(models.AbstractModel):
         def pick(flat, nested, key):
             return data[flat] if flat in data else nested.get(key)
 
+        def listed(value, valid):
+            return [item for item in value if valid(item)][:10] if isinstance(value, list) else []
+
+        def is_number(value):
+            return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+        def is_item(value):
+            return isinstance(value, str) and bool(re.match(r"^MLA\d{1,15}$", value))
+
+        def is_status(value):
+            return isinstance(value, str) and bool(re.match(r"^[a-z_]{1,30}$", value))
+
         return {
             "id": log.get("id"),
             "date": outer.get("timestamp"),
@@ -464,6 +476,13 @@ class LqaUpdaterService(models.AbstractModel):
             "changed": data.get("changedFields") or [],
             "classic_id": pick("classicItemId", classic, "itemId") or "",
             "classic_price": pick("classicPrice", classic, "price"),
+            # Precio de lista (sin promo); los registros viejos no lo traen.
+            "classic_list_price": classic.get("listPrice"),
+            # classic-prices-differ: los precios de lista de las clasicas del SKU.
+            "classic_list_prices": listed(classic.get("listPrices"), is_number),
+            "classic_others": listed(classic.get("others"), is_item),
+            # premium-not-syncable: en que estados estaban las premium.
+            "premium_statuses": listed(premium.get("statusesFound"), is_status),
             "premium_id": pick("premiumItemId", premium, "itemId") or "",
             "price": [
                 pick("premiumPriceBefore", before, "price"),

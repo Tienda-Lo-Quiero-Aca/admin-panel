@@ -188,7 +188,8 @@ Los porcentajes que se suman al precio de la clásica para obtener el de la prem
 - **Cambiarlas.** Se agregan, editan o quitan en la lista, escribiendo el porcentaje o con el deslizador (que llega a 50 %), y nada se aplica hasta tocar **Guardar cambios**. Antes de guardar se ve de cuánto a cuánto pasa el recargo total. Solo puede hacerlo un administrador del panel.
 - **Cuándo se aplican.** Al guardar se lanza solo el [recálculo](#recalcular-todas-las-premium) de todas las premium con las variables nuevas. Antes de guardar, el panel avisa lo que va a hacer. Si había un recálculo en curso, se cancela y arranca otro.
 - **Sin variables.** El Actualizador suma un 18 % fijo. Al guardar la primera, ese 18 % deja de usarse: no se suma a lo cargado.
-- **Clásica en promoción.** El precio de la premium no se toca.
+- **Clásica en promoción.** Se usa su precio de lista, sin el descuento. Las promociones no se modifican. Si la que está en promoción es la premium, se actualiza su precio de lista.
+- **Precio exacto.** El de la premium queda con dos decimales, sin redondear a 999 o 000.
 - **Últimos cambios.** Quién cambió cada variable, cuándo, y cómo quedó el recargo total. Solo registra lo que se cambia desde el panel.
 
 ### Ejecuciones manuales
@@ -221,6 +222,21 @@ Qué hizo el Actualizador cada vez que cambió una clásica, según sus logs en 
 | **Simulado** | Se calculó el cambio pero no se mandó: el Actualizador está en modo simulación. |
 | **Sin cambios** | No había nada para hacer, o no se podía. Al lado está el motivo, y se puede filtrar por él. |
 | **Error** | Falló un intento. Cada aviso se reintenta hasta 5 veces, así que una misma publicación puede aparecer más de una vez. |
+
+Hay una fila por premium: si un SKU tiene dos premium, la misma clásica aparece dos veces. Los motivos de **Sin cambios**:
+
+| Motivo | Qué quiere decir |
+|---|---|
+| **Clásicas con precios distintos** | Las clásicas activas o pausadas del SKU no tienen el mismo precio de lista. No se tocó nada: hay que igualarlas a mano. Se ven los precios y las otras clásicas, con su enlace. |
+| **Premium en revisión** · **inactiva** · **cerrada** | La premium existe pero está en ese estado, así que no se actualiza. |
+| **Premium en otro estado** | La premium está en un estado que el Actualizador no sincroniza; al lado se ven cuáles. |
+| **No tiene premium** | El SKU no tiene ninguna premium, en ningún estado. En los registros anteriores al 23/12/2026 a las 14:47 también incluía las premium en revisión, inactivas o cerradas, y se muestra como "No tiene premium activa ni pausada". |
+| **La premium ya estaba igual** | No había nada para cambiar. |
+| **Se procesó con otra clásica del SKU** | Solo en el recálculo de todas las premium: el SKU ya se resolvió con otra de sus clásicas. |
+
+En el registro anterior al 23/12/2026 aparecen además dos motivos que ya no se usan: "El SKU tiene más de una clásica o premium" y "La clásica está en promoción". En la columna **Clásica**, si el precio de lista (sin promo) es distinto del que se muestra, aparece debajo.
+
+En el recálculo, los resultados y los motivos cuentan **premium**, no clásicas: su suma puede no coincidir con las clásicas revisadas.
 
 **Alerta de fallas.** Con el panel abierto, en cualquier sección, cada 5 minutos se revisa si alguna publicación quedó sin actualizar. Si hay, aparece una alerta arriba a la derecha y se queda hasta que la cierres (con la ✕ o arrastrándola a la derecha). Al tocarla se abre Auditoría con esa publicación.
 

@@ -136,8 +136,15 @@
                                             </span>
                                         </div>
                                         <span t-if="detail(row)" class="o_lqa_upd__muted" t-esc="detail(row)"/>
+                                        <span t-if="row.classic_others and row.classic_others.length" class="o_lqa_upd__others">
+                                            Otras clásicas:
+                                            <a t-foreach="row.classic_others" t-as="other" t-key="other" target="_blank" rel="noopener noreferrer" t-att-href="meliUrl(other)" title="Ver la clásica" t-esc="other"/>
+                                        </span>
                                     </td>
-                                    <td class="is-number" data-label="Clásica" t-esc="row.classic_price ? money(row.classic_price) : '—'"/>
+                                    <td class="is-number" data-label="Clásica">
+                                        <t t-esc="row.classic_price ? money(row.classic_price) : '—'"/>
+                                        <small t-if="listPrice(row)" class="o_lqa_upd__listprice" t-esc="listPrice(row)"/>
+                                    </td>
                                     <td>
                                         <span t-att-class="'o_lqa_upd__badge ' + badge(row).tone"><i t-att-class="badge(row).icon"/> <t t-esc="badge(row).badge"/></span>
                                     </td>

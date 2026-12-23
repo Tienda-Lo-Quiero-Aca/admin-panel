@@ -937,6 +937,32 @@ $upd-shadow: 0 1px 2px rgba(22, 25, 44, 0.04), 0 10px 30px rgba(22, 25, 44, 0.05
     }
 }
 
+// Las otras clasicas del SKU (classic-prices-differ).
+.o_lqa_upd__others {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 7px;
+    margin-top: 3px;
+    color: $upd-muted;
+    font-size: 12px;
+
+    a {
+        color: $upd-accent;
+        font-variant-numeric: tabular-nums;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
+.o_lqa_upd__listprice {
+    display: block;
+    color: $upd-muted;
+    font-size: 11.5px;
+    font-weight: 400;
+}
+
 .o_lqa_upd__ids {
     display: flex;
     align-items: center;

@@ -10,6 +10,7 @@ import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { LqaUpdaterRecalculation, useRecalculation } from "@lqa_admin_panel/js/updater_recalculation";
+import { reasonLabel } from "@lqa_admin_panel/js/updater_audit";
 
 const FIELDS = {
     price: "Precio",
@@ -119,7 +120,7 @@ export class LqaRecalculationLog extends Component {
     skipText(row) {
         return Object.entries(row.skip_reasons || {})
             .filter(([, count]) => count)
-            .map(([key, count]) => `${key}: ${new Intl.NumberFormat("es-AR").format(count)}`)
+            .map(([key, count]) => `${reasonLabel(key)}: ${new Intl.NumberFormat("es-AR").format(count)}`)
             .join(" · ");
     }
 

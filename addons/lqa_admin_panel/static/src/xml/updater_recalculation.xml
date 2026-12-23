@@ -78,7 +78,7 @@
                     Se recalculan <strong>todas las premium</strong> con el recargo guardado, <strong t-esc="percentage"/>.
                 </p>
                 <ul>
-                    <li><strong>Precio:</strong> el de la clásica más el recargo. Si la clásica está en promoción, no se toca.</li>
+                    <li><strong>Precio:</strong> el de lista de la clásica (sin el descuento si está en promoción) más el recargo. Las promociones no se modifican.</li>
                     <li><strong>Stock y estado:</strong> quedan iguales a los de la clásica. Puede pausar o reactivar premium.</li>
                     <li>Corre en segundo plano y puede tardar horas. Se puede cancelar, pero lo ya enviado no se deshace.</li>
                     <li t-if="props.running">Hay un recálculo en curso: se cancela y arranca uno nuevo.</li>

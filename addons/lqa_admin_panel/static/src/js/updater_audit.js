@@ -18,19 +18,45 @@ const OUTCOMES = [
     { code: "failed", label: "Con error", badge: "Error", tone: "is-danger", icon: "fa fa-exclamation" },
 ];
 
+// Motivos de "Sin cambios" (campo reason de update-catalog-meli). Los que ya
+// no se generan quedan porque siguen en los registros viejos.
 const REASONS = {
-    "premium-not-found": "No tiene premium activa ni pausada",
-    "ambiguous-sku": "El SKU tiene más de una clásica o premium",
-    "classic-in-promotion": "La clásica está en promoción",
+    "premium-not-found": "No tiene premium",
+    "classic-prices-differ": "Clásicas con precios distintos",
+    "premium-under-review": "Premium en revisión",
+    "premium-inactive": "Premium inactiva",
+    "premium-closed": "Premium cerrada",
+    "premium-not-syncable": "Premium en otro estado",
+    "covered-by-other-classic": "Se procesó con otra clásica del SKU",
     unchanged: "La premium ya estaba igual",
     "classic-not-found": "Catalog Sync no encontró la clásica",
     "not-a-classic": "El aviso no era de una clásica",
     "classic-status-unknown": "No se sabe el estado de la clásica",
+    "ambiguous-sku": "El SKU tiene más de una clásica o premium",
+    "classic-in-promotion": "La clásica está en promoción",
 };
+
+// Hasta el deploy del 23/12/2026 14:47 (hora de Argentina), premium-not-found
+// también juntaba las premium en revisión, inactivas o cerradas.
+const NOT_FOUND_CHANGED_AT = Date.parse("2026-12-23T17:47:00Z");
+
+export function reasonLabel(code, date) {
+    if (code === "premium-not-found" && date && Date.parse(date) < NOT_FOUND_CHANGED_AT) {
+        return "No tiene premium activa ni pausada";
+    }
+    return REASONS[code] || code;
+}
 
 const round = (value) => Math.round(value * 100) / 100;
 
-const STATUSES = { active: "Activa", paused: "Pausada" };
+const STATUSES = {
+    active: "Activa",
+    paused: "Pausada",
+    closed: "Cerrada",
+    inactive: "Inactiva",
+    under_review: "En revisión",
+    payment_required: "Pago pendiente",
+};
 
 export class LqaUpdaterAudit extends Component {
     static template = "lqa_admin_panel.UpdaterAudit";
@@ -171,8 +197,8 @@ export class LqaUpdaterAudit extends Component {
         };
     }
 
-    reasonLabel(code) {
-        return REASONS[code] || code;
+    reasonLabel(code, date) {
+        return reasonLabel(code, date);
     }
 
     detail(row) {
@@ -181,7 +207,31 @@ export class LqaUpdaterAudit extends Component {
             const attempt = "Intento " + row.attempt + " de " + row.max_attempts;
             return attempt + (last ? ", no se reintenta más. " : ", se reintenta. ") + row.error;
         }
-        return row.reason ? this.reasonLabel(row.reason) : "";
+        if (!row.reason) {
+            return "";
+        }
+        const label = this.reasonLabel(row.reason, row.date);
+        if (row.reason === "classic-prices-differ") {
+            const prices = (row.classic_list_prices || []).map((price) => this.money(price));
+            return (
+                label +
+                (prices.length ? ": " + prices.join(" · ") : "") +
+                ". No se tocó nada: hay que igualarlos a mano."
+            );
+        }
+        if (row.reason === "premium-not-syncable" && row.premium_statuses?.length) {
+            return label + " (" + row.premium_statuses.map((code) => STATUSES[code] || code).join(", ") + ")";
+        }
+        return label;
+    }
+
+    // Precio de lista de la clásica, solo si no es el mismo que se muestra.
+    listPrice(row) {
+        const list = row.classic_list_price;
+        if (typeof list !== "number" || round(list) === round(row.classic_price || 0)) {
+            return "";
+        }
+        return "Lista " + this.money(list);
     }
 
     // Solo lo que cambia: [antes, despues] ya con formato.

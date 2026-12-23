@@ -157,7 +157,7 @@
 
                             <p class="o_lqa_upd__foot">
                                 <t t-if="!canEdit">Solo un administrador del panel puede cambiarlas. </t>
-                                Los porcentajes se suman entre sí. Si la clásica está en promoción, el precio de la premium no se toca.
+                                Los porcentajes se suman entre sí y se aplican al precio de lista de la clásica: si está en promoción, sin el descuento. Las promociones no se modifican.
                             </p>
                         </section>
 
