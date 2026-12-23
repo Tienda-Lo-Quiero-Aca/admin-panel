@@ -22,6 +22,8 @@ _logger = logging.getLogger(__name__)
 SERVICE_NAMES = (
     ("api.madre", "Madre"),
     ("api.products", "Products API"),
+    # Antes que "catalog": su direccion tambien lo dice.
+    ("update-catalog", "el Actualizador"),
     ("catalog", "Catalog Sync API"),
     ("invoice", "el servicio de facturación"),
     ("cpe", "la Central de Promociones"),

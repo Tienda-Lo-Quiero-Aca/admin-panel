@@ -58,6 +58,7 @@ El sitio solo sirve los archivos de su lista: `README.md` y cinco páginas de `d
 | [Products API](#products-api) | `https://api.products.loquieroaca.com` | `x-api-key` | Publicar, Reintentar fallidas |
 | [Invoice API](#invoice-api) | `https://invoice.loquieroaca.com` | `x-internal-api-key` | Administración |
 | [Catalog Sync API](#catalog-sync-api) | `https://catalog-meli.loquieroaca.com` | Ninguna · `x-internal-api-key` en Monitor, exportación y Variables de Pricing | Catálogo, Selecciones y Monitor de MercadoLibre, Actualizador |
+| [Actualizador](#actualizador) | `https://api.update-catalog-meli.loquieroaca.com` | `x-api-key` | Recálculo de las premium |
 | [Pricing API](#pricing-api) | `https://api.price.loquieroaca.com` | `x-api-key` | Pricing |
 | [Eliminador](#eliminador) | `https://api.meli.loquieroaca.com` | `x-internal-api-key` | Eliminador |
 | [Central de Promociones](#central-de-promociones) | `http://cpe.loquieroaca.com` | `x-api-key` | Central de Promociones |
@@ -148,6 +149,17 @@ Toda la facturación pasa por Invoice API, que es la que habla con Xubio. Creden
 - **Variables de Pricing** usa `GET /update-catalog/variables`, `PUT /update-catalog/variables/:name` (`{value, active}`) y `DELETE /update-catalog/variables/:name`, con la misma clave y 15 segundos de timeout. Se guarda de a una: si falla a mitad de camino, la pantalla avisa que se guardó solo una parte. Si la respuesta trae `cacheInvalidated: false`, el Actualizador puede seguir con los valores anteriores hasta 24 horas.
 - **Carpetas del Publicador** usa la misma clave para dos cosas. `GET /analytics/products/lookup` dice en vivo qué MLA tiene (de a 100): un MLA sin `status` cuenta como faltante, porque todavía no tiene detalle. `POST /internal/catalog-backfill/items/resync` trae los que faltan (de a 20, 90 segundos de timeout), sin pasar por la cola de notificaciones. Products API lee de la misma base, así que lo que falta acá falla al publicar con `PRODUCT_NOT_FOUND`.
 - `performance` lee una copia que se refresca cada 30 minutos: lo recién traído ya se puede publicar, pero ahí aparece después.
+
+### Actualizador
+
+El servicio update-catalog-meli, con `x-api-key` y 15 segundos de timeout. Lo pide el servidor del panel: la clave no llega al navegador.
+
+- `POST /premium-pricing/recalculate` lanza el recálculo de todas las premium y vuelve enseguida. Responde 409 si ya hay uno en curso y 503 si no pudo leer las variables. Al guardar variables, ante un 409 el panel cancela el que corría y lanza otro, porque cada corrida usa hasta el final el recargo con el que arrancó.
+- `GET /premium-pricing/recalculate` da el avance. La pantalla lo pide cada 10 segundos mientras hay uno en curso.
+- `DELETE /premium-pricing/recalculate` lo cancela.
+- `GET /status` dice si está en modo simulación (`config.dryRun`).
+
+El origen va en `x-source-process`: `panel` con el botón, `panel-variables` al guardar.
 
 ### Pricing API
 

@@ -72,6 +72,13 @@
                         </ul>
                     </section>
 
+                    <LqaUpdaterRecalculation
+                        recalculation="recalculation"
+                        percentage="savedTotal"
+                        blocked="isDirty"
+                        openSettings.bind="openSettings"
+                    />
+
                     <div class="o_lqa_upd__columns">
                         <section class="o_lqa_upd__card">
                             <div class="o_lqa_upd__cardhead">
@@ -176,10 +183,11 @@
                     <div t-if="isDirty" class="o_lqa_upd__savebar">
                         <div>
                             <strong t-esc="saveHint"/>
-                            <span>Cada premium toma el precio nuevo la próxima vez que cambie su clásica.</span>
+                            <span t-if="recalculates">Al guardar se recalculan todas las premium.</span>
+                            <span t-else="">Cada premium toma el precio nuevo la próxima vez que cambie su clásica.</span>
                         </div>
                         <button type="button" class="o_lqa_upd__ghost" t-att-disabled="state.saving" t-on-click="resetRows">Descartar</button>
-                        <button type="button" class="o_lqa_upd__primary" t-att-disabled="!canSave" t-on-click="save">
+                        <button type="button" class="o_lqa_upd__primary" t-att-disabled="!canSave" t-on-click="askSave">
                             <t t-esc="state.saving ? 'Guardando…' : 'Guardar cambios'"/>
                         </button>
                     </div>

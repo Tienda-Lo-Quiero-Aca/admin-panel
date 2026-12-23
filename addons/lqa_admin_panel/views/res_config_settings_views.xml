@@ -69,6 +69,13 @@
                             <field name="lqa_mercadolibre_promotions_datadog_service"/>
                         </setting>
                         <setting
+                            string="Actualizador"
+                            help="Para recalcular todas las premium desde Variables de Pricing. La clave es la API_KEY de update-catalog-meli."
+                        >
+                            <field name="lqa_updater_api_url"/>
+                            <field name="lqa_updater_api_key" password="True" placeholder="API Key"/>
+                        </setting>
+                        <setting
                             string="Datadog"
                             help="La Auditoria del Actualizador lee de aca los logs. Alcanza con una Application Key que solo pueda leer logs."
                         >

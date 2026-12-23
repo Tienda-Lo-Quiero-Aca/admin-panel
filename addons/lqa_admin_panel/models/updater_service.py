@@ -1,7 +1,8 @@
 """Actualizador: mantiene las premium de MercadoLibre a partir de sus clasicas.
 
-El proceso es el servicio update-catalog-meli. El panel no le habla directo:
-las variables de costo viven en Catalog Sync y los resultados, en Datadog.
+El proceso es el servicio update-catalog-meli. Las variables de costo
+viven en Catalog Sync y los resultados, en Datadog; al servicio solo se le habla
+directo para el recalculo completo (updater_recalculation).
 """
 
 import os
